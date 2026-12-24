@@ -26,7 +26,7 @@
 
 当前内置快照包含 **55 个 Workers AI 模型**（来自官方文档索引）：**51 个免费**、**4 个需要 Workers Paid 或 AI Gateway 预付额度**。免费部分既包括 Cloudflare 托管模型（Llama、Mistral、Qwen、Gemma、Flux、Whisper 等），也包括第三方合作模型（DeepSeek、Moonshot、Zhipu、Deepgram、Black Forest Labs、Leonardo、RunwayML、Stability、IBM、NVIDIA、BAAI 等）。
 
-运行时优先使用 Cloudflare 模型搜索 API 的完整列表（同时抓取原生格式与 `format=openrouter`），内置快照只作为断网、无账号或 API 失败时的回退。因此部署后看到的目录以你的账号实际可用的模型为准；Cloudflare 新增模型会自动出现，无需改代码。
+运行时优先使用 Cloudflare 模型搜索 API 的完整列表（同时抓取原生格式与 `format=openrouter`，自动翻页）；搜索 API 未返回但官方文档快照中存在的模型会被补全（`snapshot_only`），因此目录至少覆盖官方文档的全部 51 个免费模型，同时自动包含账号新出现的模型。
 
 需要区分：通过 AI Gateway 访问的 OpenAI / Anthropic / Google 官方 API 属于**外部提供商**，不是 Workers AI 模型，也不在每天 10,000 免费 neurons 池内。本项目不会把它们伪装成免费模型。
 
@@ -168,7 +168,7 @@ curl https://<worker>.workers.dev/v1/messages \
 2. 官方定价文档 `developers.cloudflare.com/workers-ai/platform/pricing/index.md`（价格与“仅付费”列表）；
 3. 仓库内的 `src/data/catalog-snapshot.js`（离线兜底与字段补全）。
 
-可用 `npm run sync:catalog` 从官方文档重新生成快照（不需要 Cloudflare 凭据）。实时目录缓存 7 天，管理面板的 **Refresh catalog** 会强制重新拉取；本次升级把缓存 key 升到 `catalog:cache:v4`，部署后自动失效旧缓存。
+可用 `npm run sync:catalog` 从官方文档重新生成快照（不需要 Cloudflare 凭据）。实时目录缓存 7 天，管理面板的 **Refresh catalog** 会强制重新拉取；当前缓存 key 为 `catalog:cache:v6`，升级后自动失效旧缓存。
 
 目录默认展示账号可用的**全部**免费 `@cf/` 模型（低性能与旧模型不会自动删除）。如需精简列表，可在管理面板 **Settings → 目录过滤（可选）** 开启“隐藏低性能模型（D 级）”和/或“隐藏两年前发布的旧模型”，开启后首页/后台会显示隐藏数量。
 
@@ -199,7 +199,7 @@ curl https://<worker>.workers.dev/v1/messages \
 
 ## 免费额度是怎么守住的
 
-1. **估算**：按约 3.6 字符/token、每张图片 850 token 保守估算 prompt，再结合 `max_tokens`（或默认输出上限）和模型实时 neuron 单价计算预留量。原生 `/v1/run` 任务按输入大小预留，最低 1,000 neurons；图片、语音、转录按步数/字符数/时长估算。
+1. **估算**：按约 4 字符/token、每张图片 768 token 估算 prompt，再结合 `max_tokens`（客户端未传时不设上限，由模型决定；预留仅使用模型自身的 `max_output_tokens` 或中性默认值）和模型实时 neuron 单价计算预留量。原生 `/v1/run` 任务按输入大小预留，最低 1,000 neurons；图片、语音、转录按步数/字符数/时长估算。
 2. **预留**：`QuotaGuard` 在调用上游之前原子检查 `used + reserved + estimate ≤ limit`。失败则换账号；全部账号失败返回 `429 insufficient_quota`。
 3. **调用**：上游返回 3036 时立即把该账号当天额度标记为耗尽；其他可重试错误自动切换账号。
 4. **结算**：按响应中的 `usage` 计算真实 neurons，释放多余预留。流式响应在流结束时结算。

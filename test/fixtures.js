@@ -78,7 +78,6 @@ export async function seedConfig(overrides = {}) {
 			gatewaySkipCache: false,
 			allowPublic: false,
 			dailyNeurons: 10_000,
-			defaultMaxOutputTokens: 1024,
 			aliases: {},
 			benchmarks: {},
 			...(overrides.settings || {}),
@@ -91,7 +90,7 @@ export async function seedConfig(overrides = {}) {
 
 export async function seedCatalog(models) {
 	const catalog = buildCatalog(models);
-	await env.KV.put('catalog:cache:v5', JSON.stringify(catalog));
+	await env.KV.put('catalog:cache:v6', JSON.stringify(catalog));
 	return catalog;
 }
 

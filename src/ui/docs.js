@@ -277,7 +277,7 @@ const FREE_EN = `<article class="docs wrap">
 <h2>Tuning</h2>
 <ul>
 <li><code>settings.dailyNeurons</code> defaults to 10,000 and cannot exceed <code>MAX_DAILY_NEURONS</code> (default 10,000).</li>
-<li><code>settings.defaultMaxOutputTokens</code> controls the reservation when clients omit <code>max_tokens</code> (default 4096). Lower it if you see avoidable quota rejections under strict mode.</li>
+<li>When a client omits <code>max_tokens</code>, no output cap is forced — the model decides. Quota reservation uses the model's own <code>max_output_tokens</code> (or a neutral fallback) only for estimation.</li>
 <li>Larger contexts can exceed the entire daily allowance in one request. The proxy rejects those with an explicit estimate before calling upstream.</li>
 <li>With multiple accounts, the aggregate budget is <code>accounts × 10,000</code>; each account is tracked separately.</li>
 </ul>
@@ -313,7 +313,7 @@ const FREE_ZH = `<article class="docs wrap">
 <h2>调优</h2>
 <ul>
 <li><code>settings.dailyNeurons</code> 默认 10,000，且不能超过 <code>MAX_DAILY_NEURONS</code>（默认 10,000）。</li>
-<li><code>settings.defaultMaxOutputTokens</code> 控制客户端未传 <code>max_tokens</code> 时的预留量（默认 4096）。严格模式下如果经常出现可避免的额度拒绝，可以调低它。</li>
+<li>客户端未传 <code>max_tokens</code> 时不会强制输出上限，由模型自行决定；额度预留仅使用模型自身的 <code>max_output_tokens</code>（或中性默认值）做估算。</li>
 <li>较大的上下文可能在一次请求中耗尽整日额度。代理会在调用上游前用明确估算拒绝这类请求。</li>
 <li>多账号时总预算是 <code>账号数 × 10,000</code>；每个账号单独记账。</li>
 </ul>

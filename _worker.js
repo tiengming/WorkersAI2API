@@ -126,8 +126,6 @@ var DEFAULT_SETTINGS = {
   allowPublic: false,
   /** Hard cap per Cloudflare account, per UTC day. Never raise above your plan's free allocation. */
   dailyNeurons: 1e4,
-  /** Default max output tokens used for quota reservation when a client omits max_tokens. */
-  defaultMaxOutputTokens: 4096,
   /** Quota enforcement: 'strict' reserves before calling upstream; 'advisory' lets Cloudflare enforce the real limit. */
   quotaEnforcement: "advisory",
   /** Optional map of alias -> @cf model id. */
@@ -189,8 +187,8 @@ function normalizeConfig(input) {
     }
   };
   settings.dailyNeurons = Math.max(0, Number(settings.dailyNeurons) || DEFAULT_SETTINGS.dailyNeurons);
-  settings.defaultMaxOutputTokens = Math.max(1, Number(settings.defaultMaxOutputTokens) || 4096);
   settings.quotaEnforcement = settings.quotaEnforcement === "advisory" ? "advisory" : "strict";
+  delete settings.defaultMaxOutputTokens;
   settings.hideLowPerformance = settings.hideLowPerformance === true;
   settings.hideOldModels = settings.hideOldModels === true;
   settings.gatewaySkipCache = settings.gatewaySkipCache === true;
@@ -7310,7 +7308,7 @@ var catalog_snapshot_default = {
 };
 
 // src/catalog/index.js
-var CATALOG_KEY = "catalog:cache:v5";
+var CATALOG_KEY = "catalog:cache:v6";
 var PRICING_KEY = "pricing:cache:v2";
 var CATALOG_TTL_MS = 15 * 60 * 1e3;
 var PRICING_TTL_MS = 6 * 60 * 60 * 1e3;
@@ -7525,16 +7523,18 @@ async function buildCatalog(env) {
     merged.free = !merged.requires_paid;
     byId.set(merged.id, merged);
   }
+  let snapshotSupplemented = 0;
   for (const base of catalog_snapshot_default.models || []) {
     if (byId.has(base.id)) continue;
-    const requiresPaid = base.requires_paid || paidOnly.has(base.id);
-    if (!requiresPaid) continue;
+    const requiresPaid = Boolean(base.requires_paid || paidOnly.has(base.id));
     byId.set(base.id, {
       ...base,
       pricing: pricingMap[base.id] || base.pricing,
-      requires_paid: true,
-      free: false
+      requires_paid: requiresPaid,
+      free: !requiresPaid,
+      snapshot_only: true
     });
+    snapshotSupplemented += 1;
   }
   const rankedAll = rankModels([...byId.values()], settings.benchmarks || {});
   const twoYearsAgo = Date.now() - 2 * 365.25 * 24 * 60 * 60 * 1e3;
@@ -7573,6 +7573,7 @@ async function buildCatalog(env) {
       free_daily_neurons: freeQuota,
       total_models: ranked.length,
       available_models: rankedAll.length,
+      snapshot_supplemented: snapshotSupplemented,
       available_free_models: rankedAll.filter((model) => model.free).length,
       low_performance_models: rankedAll.filter(lowPerformance).length,
       old_models: rankedAll.filter(isOld).length,
@@ -7794,6 +7795,7 @@ async function catalogResponse(env, ctx, {
 var NEURONS_PER_USD = 1e6 / 11;
 var FALLBACK_INPUT_NEURONS_PER_MILLION = 5e4;
 var FALLBACK_OUTPUT_NEURONS_PER_MILLION = 15e4;
+var FALLBACK_OUTPUT_TOKENS = 4096;
 function dailyLimit(settings, env) {
   const configured = Number(settings?.dailyNeurons) || Number(env?.FREE_DAILY_NEURONS) || 1e4;
   return Math.max(0, configured);
@@ -7815,9 +7817,7 @@ function estimateChatNeurons(model, body, settings) {
   const rates = tokenRates(model);
   const promptTokens = estimateTokens(body?.messages || body?.prompt || "") + estimateTokens(body?.tools || null);
   const requested = Number(body?.max_tokens ?? body?.max_completion_tokens);
-  const configuredOutput = Number(settings?.defaultMaxOutputTokens) || 4096;
-  const modelMaxOutput = Number(model?.max_output_tokens) || configuredOutput;
-  const fallbackOutput = Math.min(configuredOutput, modelMaxOutput);
+  const fallbackOutput = Number(model?.max_output_tokens) || FALLBACK_OUTPUT_TOKENS;
   const outputTokens = Number.isFinite(requested) && requested > 0 ? requested : fallbackOutput;
   return costForTokens({ input: promptTokens, cached: 0, output: outputTokens }, rates);
 }
@@ -8194,9 +8194,6 @@ function sanitizeSettings(settings, env, patch = {}) {
   if (patch.hideLowPerformance !== void 0) next.hideLowPerformance = patch.hideLowPerformance === true;
   if (patch.hideOldModels !== void 0) next.hideOldModels = patch.hideOldModels === true;
   if (patch.allowPublic !== void 0) next.allowPublic = patch.allowPublic === true;
-  if (patch.defaultMaxOutputTokens !== void 0) {
-    next.defaultMaxOutputTokens = Math.min(262144, Math.max(1, Number(patch.defaultMaxOutputTokens) || 4096));
-  }
   if (patch.dailyNeurons !== void 0) {
     const value = Number(patch.dailyNeurons);
     if (!Number.isFinite(value) || value < 1) throw new RequestError("dailyNeurons must be a positive number", { status: 400 });
@@ -9902,9 +9899,7 @@ var DICT = {
   "admin.settings.sub": { zh: "AI Gateway \u662F\u53EF\u9009\u9879\uFF1B\u514D\u8D39 Neuron \u4FDD\u62A4\u59CB\u7EC8\u662F\u6743\u5A01\u3002", en: "AI Gateway is optional; the free-neuron guard remains authoritative." },
   "admin.settings.runtime": { zh: "\u8FD0\u884C\u65F6", en: "Runtime" },
   "admin.settings.gateway": { zh: "AI Gateway ID\uFF08\u53EF\u9009\uFF09", en: "AI Gateway ID (optional)" },
-  "admin.settings.defaultMaxHint": { zh: "\u5BA2\u6237\u7AEF\u672A\u4F20 max_tokens \u65F6\u7528\u4E8E\u989D\u5EA6\u9884\u7559\u7684\u8F93\u51FA\u4E0A\u9650\uFF1B\u4E0D\u4F1A\u622A\u65AD\u5BA2\u6237\u7AEF\u663E\u5F0F\u4F20\u5165\u7684\u503C\u3002\u9ED8\u8BA4 4096\uFF0C\u6700\u9AD8 262144\u3002", en: "Output cap used for quota reservation when clients omit max_tokens; explicit client values are never truncated. Default 4096, max 262144." },
   "admin.settings.daily": { zh: "\u6BCF\u8D26\u53F7\u6BCF\u65E5 Neurons", en: "Daily neurons per account" },
-  "admin.settings.defaultMax": { zh: "\u9ED8\u8BA4\u6700\u5927\u8F93\u51FA tokens", en: "Default max output tokens" },
   "admin.settings.public": { zh: "\u516C\u5F00\u8BBF\u95EE\uFF08\u65E0\u9700 API \u5BC6\u94A5\uFF09", en: "Public access (no API keys)" },
   "admin.settings.quotaHint": { zh: "\u6BCF\u65E5\u4E0A\u9650\u53D7 MAX_DAILY_NEURONS \u9650\u5236\uFF08\u9ED8\u8BA4 10,000\uFF09\u3002\u514D\u8D39\u8BA1\u5212\u4E0D\u8981\u8C03\u9AD8\uFF1ACloudflare \u4F1A\u5F00\u59CB\u8FD4\u56DE 3036\u3002", en: "The daily cap is clamped by MAX_DAILY_NEURONS (default 10,000). Do not raise it on a free plan: Cloudflare will start returning error 3036." },
   "admin.settings.aliases": { zh: "\u6A21\u578B\u522B\u540D", en: "Model aliases" },
@@ -10456,7 +10451,7 @@ function bindKeys(){
 }
 async function loadSettings(){
   try{const d=await api('/api/admin/settings');const s=d.settings;state.loaded.settings=true;
-    $('#gateway-id').value=s.gatewayId||'';$('#gateway-skip-cache').checked=!!s.gatewaySkipCache;$('#allow-public').checked=!!s.allowPublic;$('#daily-neurons').value=s.dailyNeurons||10000;$('#default-max').value=s.defaultMaxOutputTokens||4096;$('#quota-enforcement').value=s.quotaEnforcement||'advisory';$('#hide-low-performance').checked=!!s.hideLowPerformance;$('#hide-old-models').checked=!!s.hideOldModels;
+    $('#gateway-id').value=s.gatewayId||'';$('#gateway-skip-cache').checked=!!s.gatewaySkipCache;$('#allow-public').checked=!!s.allowPublic;$('#daily-neurons').value=s.dailyNeurons||10000;$('#quota-enforcement').value=s.quotaEnforcement||'advisory';$('#hide-low-performance').checked=!!s.hideLowPerformance;$('#hide-old-models').checked=!!s.hideOldModels;
     $('#aliases').value=JSON.stringify(s.aliases||{},null,2);$('#benchmarks').value=JSON.stringify(s.benchmarks||{},null,2);
   }catch(e){toast(e.message,false)}
 }
@@ -10464,7 +10459,7 @@ function bindSettings(){
   $('#settings-form').addEventListener('submit',async(e)=>{e.preventDefault();
     let aliases,benchmarks;try{aliases=JSON.parse($('#aliases').value||'{}');benchmarks=JSON.parse($('#benchmarks').value||'{}')}catch(err){setMsg($('#settings-msg'),T('admin.settings.invalidJson',{error:err.message}),false);return}
     const btn=e.target.querySelector('button[type=submit]');const old=btn.innerHTML;btn.disabled=true;btn.innerHTML='<span class="loading loading-spinner loading-xs"></span>'+esc(T('admin.settings.saving'));
-    try{await api('/api/admin/settings',{method:'PUT',body:JSON.stringify({gatewayId:$('#gateway-id').value,gatewaySkipCache:$('#gateway-skip-cache').checked,quotaEnforcement:$('#quota-enforcement').value,hideLowPerformance:$('#hide-low-performance').checked,hideOldModels:$('#hide-old-models').checked,allowPublic:$('#allow-public').checked,dailyNeurons:Number($('#daily-neurons').value),defaultMaxOutputTokens:Number($('#default-max').value),aliases,benchmarks})});setMsg($('#settings-msg'),T('admin.settings.saved'),true);toast(T('admin.settings.saved'));state.loaded.overview=false;loadOverview()}catch(err){setMsg($('#settings-msg'),err.message,false)}finally{btn.disabled=false;btn.innerHTML=old}});
+    try{await api('/api/admin/settings',{method:'PUT',body:JSON.stringify({gatewayId:$('#gateway-id').value,gatewaySkipCache:$('#gateway-skip-cache').checked,quotaEnforcement:$('#quota-enforcement').value,hideLowPerformance:$('#hide-low-performance').checked,hideOldModels:$('#hide-old-models').checked,allowPublic:$('#allow-public').checked,dailyNeurons:Number($('#daily-neurons').value),aliases,benchmarks})});setMsg($('#settings-msg'),T('admin.settings.saved'),true);toast(T('admin.settings.saved'));state.loaded.overview=false;loadOverview()}catch(err){setMsg($('#settings-msg'),err.message,false)}finally{btn.disabled=false;btn.innerHTML=old}});
 }
 boot();
 `;
@@ -10653,13 +10648,12 @@ ${tabHeader(lang, "admin.nav.settings", "admin.settings.sub")}
 <label class="form-control"><div class="label pb-1.5"><span class="label-text text-xs font-semibold text-base-content/60">${t(lang, "admin.settings.gateway")}</span></div><input id="gateway-id" class="input input-bordered input-sm font-mono" placeholder="default"/></label>
 <label class="form-control"><div class="label pb-1.5"><span class="label-text text-xs font-semibold text-base-content/60">${t(lang, "admin.settings.quotaMode")}</span></div><select id="quota-enforcement" class="select select-bordered select-sm"><option value="advisory">${t(lang, "admin.settings.quotaMode.advisory")}</option><option value="strict">${t(lang, "admin.settings.quotaMode.strict")}</option></select></label>
 <label class="form-control"><div class="label pb-1.5"><span class="label-text text-xs font-semibold text-base-content/60">${t(lang, "admin.settings.daily")}</span></div><input id="daily-neurons" type="number" min="1" max="10000" class="input input-bordered input-sm font-mono"/></label>
-<label class="form-control"><div class="label pb-1.5"><span class="label-text text-xs font-semibold text-base-content/60">${t(lang, "admin.settings.defaultMax")}</span></div><input id="default-max" type="number" min="1" max="262144" class="input input-bordered input-sm font-mono"/></label>
 </div>
 <div class="flex flex-col gap-3 rounded-xl border border-base-300/70 bg-base-200/40 p-4 sm:flex-row sm:items-center sm:justify-between">
 <label class="flex cursor-pointer items-center gap-3"><input id="allow-public" type="checkbox" class="toggle toggle-primary toggle-sm"/><span class="text-sm">${t(lang, "admin.settings.public")}</span></label>
 <label class="flex cursor-pointer items-center gap-3"><input id="gateway-skip-cache" type="checkbox" class="toggle toggle-primary toggle-sm"/><span class="text-sm">${t(lang, "admin.settings.gatewaySkipCache")}</span></label>
 </div>
-<p class="text-xs leading-relaxed text-base-content/50">${t(lang, "admin.settings.quotaModeHint")} ${t(lang, "admin.settings.defaultMaxHint")} ${t(lang, "admin.settings.quotaHint")}</p>
+<p class="text-xs leading-relaxed text-base-content/50">${t(lang, "admin.settings.quotaModeHint")} ${t(lang, "admin.settings.quotaHint")}</p>
 <div class="rounded-xl border border-base-300/70 bg-base-200/40 p-4">
 <div class="text-[11px] font-semibold uppercase tracking-wider text-base-content/55">${t(lang, "admin.settings.catalogFilters")}</div>
 <div class="mt-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-8">
@@ -10971,7 +10965,7 @@ var FREE_EN = `<article class="docs wrap">
 <h2>Tuning</h2>
 <ul>
 <li><code>settings.dailyNeurons</code> defaults to 10,000 and cannot exceed <code>MAX_DAILY_NEURONS</code> (default 10,000).</li>
-<li><code>settings.defaultMaxOutputTokens</code> controls the reservation when clients omit <code>max_tokens</code> (default 4096). Lower it if you see avoidable quota rejections under strict mode.</li>
+<li>When a client omits <code>max_tokens</code>, no output cap is forced \u2014 the model decides. Quota reservation uses the model's own <code>max_output_tokens</code> (or a neutral fallback) only for estimation.</li>
 <li>Larger contexts can exceed the entire daily allowance in one request. The proxy rejects those with an explicit estimate before calling upstream.</li>
 <li>With multiple accounts, the aggregate budget is <code>accounts \xD7 10,000</code>; each account is tracked separately.</li>
 </ul>
@@ -11006,7 +11000,7 @@ var FREE_ZH = `<article class="docs wrap">
 <h2>\u8C03\u4F18</h2>
 <ul>
 <li><code>settings.dailyNeurons</code> \u9ED8\u8BA4 10,000\uFF0C\u4E14\u4E0D\u80FD\u8D85\u8FC7 <code>MAX_DAILY_NEURONS</code>\uFF08\u9ED8\u8BA4 10,000\uFF09\u3002</li>
-<li><code>settings.defaultMaxOutputTokens</code> \u63A7\u5236\u5BA2\u6237\u7AEF\u672A\u4F20 <code>max_tokens</code> \u65F6\u7684\u9884\u7559\u91CF\uFF08\u9ED8\u8BA4 4096\uFF09\u3002\u4E25\u683C\u6A21\u5F0F\u4E0B\u5982\u679C\u7ECF\u5E38\u51FA\u73B0\u53EF\u907F\u514D\u7684\u989D\u5EA6\u62D2\u7EDD\uFF0C\u53EF\u4EE5\u8C03\u4F4E\u5B83\u3002</li>
+<li>\u5BA2\u6237\u7AEF\u672A\u4F20 <code>max_tokens</code> \u65F6\u4E0D\u4F1A\u5F3A\u5236\u8F93\u51FA\u4E0A\u9650\uFF0C\u7531\u6A21\u578B\u81EA\u884C\u51B3\u5B9A\uFF1B\u989D\u5EA6\u9884\u7559\u4EC5\u4F7F\u7528\u6A21\u578B\u81EA\u8EAB\u7684 <code>max_output_tokens</code>\uFF08\u6216\u4E2D\u6027\u9ED8\u8BA4\u503C\uFF09\u505A\u4F30\u7B97\u3002</li>
 <li>\u8F83\u5927\u7684\u4E0A\u4E0B\u6587\u53EF\u80FD\u5728\u4E00\u6B21\u8BF7\u6C42\u4E2D\u8017\u5C3D\u6574\u65E5\u989D\u5EA6\u3002\u4EE3\u7406\u4F1A\u5728\u8C03\u7528\u4E0A\u6E38\u524D\u7528\u660E\u786E\u4F30\u7B97\u62D2\u7EDD\u8FD9\u7C7B\u8BF7\u6C42\u3002</li>
 <li>\u591A\u8D26\u53F7\u65F6\u603B\u9884\u7B97\u662F <code>\u8D26\u53F7\u6570 \xD7 10,000</code>\uFF1B\u6BCF\u4E2A\u8D26\u53F7\u5355\u72EC\u8BB0\u8D26\u3002</li>
 </ul>

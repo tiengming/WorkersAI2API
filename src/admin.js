@@ -60,9 +60,6 @@ function sanitizeSettings(settings, env, patch = {}) {
 	if (patch.hideLowPerformance !== undefined) next.hideLowPerformance = patch.hideLowPerformance === true;
 	if (patch.hideOldModels !== undefined) next.hideOldModels = patch.hideOldModels === true;
 	if (patch.allowPublic !== undefined) next.allowPublic = patch.allowPublic === true;
-	if (patch.defaultMaxOutputTokens !== undefined) {
-		next.defaultMaxOutputTokens = Math.min(262_144, Math.max(1, Number(patch.defaultMaxOutputTokens) || 4096));
-	}
 	if (patch.dailyNeurons !== undefined) {
 		const value = Number(patch.dailyNeurons);
 		if (!Number.isFinite(value) || value < 1) throw new RequestError('dailyNeurons must be a positive number', { status: 400 });

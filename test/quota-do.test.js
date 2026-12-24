@@ -148,10 +148,11 @@ describe('quota estimates', () => {
 			.toBeGreaterThan(estimateChatNeurons(model, { messages: [], max_tokens: 100 }, {}));
 	});
 
-	it('uses the configured default output budget when max_tokens is absent', () => {
-		const small = estimateChatNeurons(model, { messages: [] }, { defaultMaxOutputTokens: 100 });
-		const large = estimateChatNeurons(model, { messages: [] }, { defaultMaxOutputTokens: 5_000 });
-		expect(large).toBeGreaterThan(small);
+	it('uses the model max_output_tokens when max_tokens is absent (no global cap forced)', () => {
+		const smallModel = makeModel({ id: '@cf/test/chat-small', max_output_tokens: 100 }, PRICING);
+		const largeModel = makeModel({ id: '@cf/test/chat-large', max_output_tokens: 5_000 }, PRICING);
+		expect(estimateChatNeurons(largeModel, { messages: [] }, {}))
+			.toBeGreaterThan(estimateChatNeurons(smallModel, { messages: [] }, {}));
 	});
 
 	it('estimates embeddings from the input length', () => {

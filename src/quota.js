@@ -3,6 +3,7 @@ import { estimateTokens, utcDay, clamp } from './utils.js';
 export const NEURONS_PER_USD = 1_000_000 / 11; // $0.011 per 1,000 neurons
 export const FALLBACK_INPUT_NEURONS_PER_MILLION = 50_000;
 export const FALLBACK_OUTPUT_NEURONS_PER_MILLION = 150_000;
+export const FALLBACK_OUTPUT_TOKENS = 4096;
 
 export function dailyLimit(settings, env) {
 	const configured = Number(settings?.dailyNeurons) || Number(env?.FREE_DAILY_NEURONS) || 10_000;
@@ -30,9 +31,10 @@ export function estimateChatNeurons(model, body, settings) {
 	const rates = tokenRates(model);
 	const promptTokens = estimateTokens(body?.messages || body?.prompt || '') + estimateTokens(body?.tools || null);
 	const requested = Number(body?.max_tokens ?? body?.max_completion_tokens);
-	const configuredOutput = Number(settings?.defaultMaxOutputTokens) || 4096;
-	const modelMaxOutput = Number(model?.max_output_tokens) || configuredOutput;
-	const fallbackOutput = Math.min(configuredOutput, modelMaxOutput);
+	// No forced output cap: when the client omits max_tokens the model decides.
+	// Only fall back to the model's own max_output_tokens (or a neutral default)
+	// for quota reservation purposes.
+	const fallbackOutput = Number(model?.max_output_tokens) || FALLBACK_OUTPUT_TOKENS;
 	const outputTokens = Number.isFinite(requested) && requested > 0 ? requested : fallbackOutput;
 	return costForTokens({ input: promptTokens, cached: 0, output: outputTokens }, rates);
 }

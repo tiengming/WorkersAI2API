@@ -4,7 +4,7 @@ import { normalizeModel } from './normalize.js';
 import { rankModels, shortModelId } from './ranking.js';
 import snapshot from '../data/catalog-snapshot.js';
 
-const CATALOG_KEY = 'catalog:cache:v5';
+const CATALOG_KEY = 'catalog:cache:v6';
 const PRICING_KEY = 'pricing:cache:v2';
 const CATALOG_TTL_MS = 15 * 60 * 1000;
 const PRICING_TTL_MS = 6 * 60 * 60 * 1000;
@@ -267,21 +267,23 @@ async function buildCatalog(env) {
 		byId.set(merged.id, merged);
 	}
 
-	// Include paid-only models that are present in the snapshot but missing from
-	// the API response (e.g. the account token cannot list them). They are
-	// flagged and hidden from the free catalog, but visible to admins. Free
-	// models missing from the live response are intentionally not resurrected:
-	// the live API is authoritative once it answers.
+	// The live search API can return a smaller `@cf/` set than the official
+	// docs index (e.g. models hidden from the search response or partner models
+	// only listed in docs). Supplement the live catalog with snapshot models
+	// that are missing, so the full official catalog stays available. They are
+	// flagged `snapshot_only` and marked paid/free from pricing metadata.
+	let snapshotSupplemented = 0;
 	for (const base of snapshot.models || []) {
 		if (byId.has(base.id)) continue;
-		const requiresPaid = base.requires_paid || paidOnly.has(base.id);
-		if (!requiresPaid) continue;
+		const requiresPaid = Boolean(base.requires_paid || paidOnly.has(base.id));
 		byId.set(base.id, {
 			...base,
 			pricing: pricingMap[base.id] || base.pricing,
-			requires_paid: true,
-			free: false,
+			requires_paid: requiresPaid,
+			free: !requiresPaid,
+			snapshot_only: true,
 		});
+		snapshotSupplemented += 1;
 	}
 
 	const rankedAll = rankModels([...byId.values()], settings.benchmarks || {});
@@ -324,6 +326,7 @@ async function buildCatalog(env) {
 			free_daily_neurons: freeQuota,
 			total_models: ranked.length,
 			available_models: rankedAll.length,
+			snapshot_supplemented: snapshotSupplemented,
 			available_free_models: rankedAll.filter((model) => model.free).length,
 			low_performance_models: rankedAll.filter(lowPerformance).length,
 			old_models: rankedAll.filter(isOld).length,
