@@ -12,7 +12,7 @@ export const DEFAULT_SETTINGS = {
 	/** Hard cap per Cloudflare account, per UTC day. Never raise above your plan's free allocation. */
 	dailyNeurons: 10000,
 	/** Default max output tokens used for quota reservation when a client omits max_tokens. */
-	defaultMaxOutputTokens: 1024,
+	defaultMaxOutputTokens: 4096,
 	/** Quota enforcement: 'strict' reserves before calling upstream; 'advisory' lets Cloudflare enforce the real limit. */
 	quotaEnforcement: 'advisory',
 	/** Optional map of alias -> @cf model id. */
@@ -85,7 +85,7 @@ function normalizeConfig(input) {
 	};
 
 	settings.dailyNeurons = Math.max(0, Number(settings.dailyNeurons) || DEFAULT_SETTINGS.dailyNeurons);
-	settings.defaultMaxOutputTokens = Math.max(1, Number(settings.defaultMaxOutputTokens) || 1024);
+	settings.defaultMaxOutputTokens = Math.max(1, Number(settings.defaultMaxOutputTokens) || 4096);
 	settings.quotaEnforcement = settings.quotaEnforcement === 'advisory' ? 'advisory' : 'strict';
 	settings.hideLowPerformance = settings.hideLowPerformance === true;
 	settings.hideOldModels = settings.hideOldModels === true;

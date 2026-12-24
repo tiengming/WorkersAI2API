@@ -127,7 +127,7 @@ var DEFAULT_SETTINGS = {
   /** Hard cap per Cloudflare account, per UTC day. Never raise above your plan's free allocation. */
   dailyNeurons: 1e4,
   /** Default max output tokens used for quota reservation when a client omits max_tokens. */
-  defaultMaxOutputTokens: 1024,
+  defaultMaxOutputTokens: 4096,
   /** Quota enforcement: 'strict' reserves before calling upstream; 'advisory' lets Cloudflare enforce the real limit. */
   quotaEnforcement: "advisory",
   /** Optional map of alias -> @cf model id. */
@@ -189,7 +189,7 @@ function normalizeConfig(input) {
     }
   };
   settings.dailyNeurons = Math.max(0, Number(settings.dailyNeurons) || DEFAULT_SETTINGS.dailyNeurons);
-  settings.defaultMaxOutputTokens = Math.max(1, Number(settings.defaultMaxOutputTokens) || 1024);
+  settings.defaultMaxOutputTokens = Math.max(1, Number(settings.defaultMaxOutputTokens) || 4096);
   settings.quotaEnforcement = settings.quotaEnforcement === "advisory" ? "advisory" : "strict";
   settings.hideLowPerformance = settings.hideLowPerformance === true;
   settings.hideOldModels = settings.hideOldModels === true;
@@ -7815,10 +7815,9 @@ function estimateChatNeurons(model, body, settings) {
   const rates = tokenRates(model);
   const promptTokens = estimateTokens(body?.messages || body?.prompt || "") + estimateTokens(body?.tools || null);
   const requested = Number(body?.max_tokens ?? body?.max_completion_tokens);
-  const fallbackOutput = Math.min(
-    Number(settings?.defaultMaxOutputTokens) || 1024,
-    Number(model?.max_output_tokens) || 1024
-  );
+  const configuredOutput = Number(settings?.defaultMaxOutputTokens) || 4096;
+  const modelMaxOutput = Number(model?.max_output_tokens) || configuredOutput;
+  const fallbackOutput = Math.min(configuredOutput, modelMaxOutput);
   const outputTokens = Number.isFinite(requested) && requested > 0 ? requested : fallbackOutput;
   return costForTokens({ input: promptTokens, cached: 0, output: outputTokens }, rates);
 }
@@ -8196,7 +8195,7 @@ function sanitizeSettings(settings, env, patch = {}) {
   if (patch.hideOldModels !== void 0) next.hideOldModels = patch.hideOldModels === true;
   if (patch.allowPublic !== void 0) next.allowPublic = patch.allowPublic === true;
   if (patch.defaultMaxOutputTokens !== void 0) {
-    next.defaultMaxOutputTokens = Math.min(131072, Math.max(1, Number(patch.defaultMaxOutputTokens) || 1024));
+    next.defaultMaxOutputTokens = Math.min(262144, Math.max(1, Number(patch.defaultMaxOutputTokens) || 4096));
   }
   if (patch.dailyNeurons !== void 0) {
     const value = Number(patch.dailyNeurons);
@@ -9903,6 +9902,7 @@ var DICT = {
   "admin.settings.sub": { zh: "AI Gateway \u662F\u53EF\u9009\u9879\uFF1B\u514D\u8D39 Neuron \u4FDD\u62A4\u59CB\u7EC8\u662F\u6743\u5A01\u3002", en: "AI Gateway is optional; the free-neuron guard remains authoritative." },
   "admin.settings.runtime": { zh: "\u8FD0\u884C\u65F6", en: "Runtime" },
   "admin.settings.gateway": { zh: "AI Gateway ID\uFF08\u53EF\u9009\uFF09", en: "AI Gateway ID (optional)" },
+  "admin.settings.defaultMaxHint": { zh: "\u5BA2\u6237\u7AEF\u672A\u4F20 max_tokens \u65F6\u7528\u4E8E\u989D\u5EA6\u9884\u7559\u7684\u8F93\u51FA\u4E0A\u9650\uFF1B\u4E0D\u4F1A\u622A\u65AD\u5BA2\u6237\u7AEF\u663E\u5F0F\u4F20\u5165\u7684\u503C\u3002\u9ED8\u8BA4 4096\uFF0C\u6700\u9AD8 262144\u3002", en: "Output cap used for quota reservation when clients omit max_tokens; explicit client values are never truncated. Default 4096, max 262144." },
   "admin.settings.daily": { zh: "\u6BCF\u8D26\u53F7\u6BCF\u65E5 Neurons", en: "Daily neurons per account" },
   "admin.settings.defaultMax": { zh: "\u9ED8\u8BA4\u6700\u5927\u8F93\u51FA tokens", en: "Default max output tokens" },
   "admin.settings.public": { zh: "\u516C\u5F00\u8BBF\u95EE\uFF08\u65E0\u9700 API \u5BC6\u94A5\uFF09", en: "Public access (no API keys)" },
@@ -10456,7 +10456,7 @@ function bindKeys(){
 }
 async function loadSettings(){
   try{const d=await api('/api/admin/settings');const s=d.settings;state.loaded.settings=true;
-    $('#gateway-id').value=s.gatewayId||'';$('#gateway-skip-cache').checked=!!s.gatewaySkipCache;$('#allow-public').checked=!!s.allowPublic;$('#daily-neurons').value=s.dailyNeurons||10000;$('#default-max').value=s.defaultMaxOutputTokens||1024;$('#quota-enforcement').value=s.quotaEnforcement||'advisory';$('#hide-low-performance').checked=!!s.hideLowPerformance;$('#hide-old-models').checked=!!s.hideOldModels;
+    $('#gateway-id').value=s.gatewayId||'';$('#gateway-skip-cache').checked=!!s.gatewaySkipCache;$('#allow-public').checked=!!s.allowPublic;$('#daily-neurons').value=s.dailyNeurons||10000;$('#default-max').value=s.defaultMaxOutputTokens||4096;$('#quota-enforcement').value=s.quotaEnforcement||'advisory';$('#hide-low-performance').checked=!!s.hideLowPerformance;$('#hide-old-models').checked=!!s.hideOldModels;
     $('#aliases').value=JSON.stringify(s.aliases||{},null,2);$('#benchmarks').value=JSON.stringify(s.benchmarks||{},null,2);
   }catch(e){toast(e.message,false)}
 }
@@ -10653,13 +10653,13 @@ ${tabHeader(lang, "admin.nav.settings", "admin.settings.sub")}
 <label class="form-control"><div class="label pb-1.5"><span class="label-text text-xs font-semibold text-base-content/60">${t(lang, "admin.settings.gateway")}</span></div><input id="gateway-id" class="input input-bordered input-sm font-mono" placeholder="default"/></label>
 <label class="form-control"><div class="label pb-1.5"><span class="label-text text-xs font-semibold text-base-content/60">${t(lang, "admin.settings.quotaMode")}</span></div><select id="quota-enforcement" class="select select-bordered select-sm"><option value="advisory">${t(lang, "admin.settings.quotaMode.advisory")}</option><option value="strict">${t(lang, "admin.settings.quotaMode.strict")}</option></select></label>
 <label class="form-control"><div class="label pb-1.5"><span class="label-text text-xs font-semibold text-base-content/60">${t(lang, "admin.settings.daily")}</span></div><input id="daily-neurons" type="number" min="1" max="10000" class="input input-bordered input-sm font-mono"/></label>
-<label class="form-control"><div class="label pb-1.5"><span class="label-text text-xs font-semibold text-base-content/60">${t(lang, "admin.settings.defaultMax")}</span></div><input id="default-max" type="number" min="1" max="131072" class="input input-bordered input-sm font-mono"/></label>
+<label class="form-control"><div class="label pb-1.5"><span class="label-text text-xs font-semibold text-base-content/60">${t(lang, "admin.settings.defaultMax")}</span></div><input id="default-max" type="number" min="1" max="262144" class="input input-bordered input-sm font-mono"/></label>
 </div>
 <div class="flex flex-col gap-3 rounded-xl border border-base-300/70 bg-base-200/40 p-4 sm:flex-row sm:items-center sm:justify-between">
 <label class="flex cursor-pointer items-center gap-3"><input id="allow-public" type="checkbox" class="toggle toggle-primary toggle-sm"/><span class="text-sm">${t(lang, "admin.settings.public")}</span></label>
 <label class="flex cursor-pointer items-center gap-3"><input id="gateway-skip-cache" type="checkbox" class="toggle toggle-primary toggle-sm"/><span class="text-sm">${t(lang, "admin.settings.gatewaySkipCache")}</span></label>
 </div>
-<p class="text-xs leading-relaxed text-base-content/50">${t(lang, "admin.settings.quotaModeHint")} ${t(lang, "admin.settings.quotaHint")}</p>
+<p class="text-xs leading-relaxed text-base-content/50">${t(lang, "admin.settings.quotaModeHint")} ${t(lang, "admin.settings.defaultMaxHint")} ${t(lang, "admin.settings.quotaHint")}</p>
 <div class="rounded-xl border border-base-300/70 bg-base-200/40 p-4">
 <div class="text-[11px] font-semibold uppercase tracking-wider text-base-content/55">${t(lang, "admin.settings.catalogFilters")}</div>
 <div class="mt-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-8">
@@ -10673,11 +10673,11 @@ ${tabHeader(lang, "admin.nav.settings", "admin.settings.sub")}
 <div class="grid gap-4 lg:grid-cols-2">
 <div class="card border border-base-300/70 bg-base-100 shadow-sm"><div class="card-body gap-3 p-5">
 <h2 class="text-base font-bold">${t(lang, "admin.settings.aliases")}</h2><p class="text-xs text-base-content/50">${t(lang, "admin.settings.aliasesHint")}</p>
-<textarea id="aliases" class="textarea textarea-bordered min-h-36 w-full font-mono text-xs" spellcheck="false"></textarea>
+<textarea id="aliases" rows="14" class="textarea textarea-bordered min-h-72 w-full font-mono text-xs leading-relaxed" spellcheck="false"></textarea>
 </div></div>
 <div class="card border border-base-300/70 bg-base-100 shadow-sm"><div class="card-body gap-3 p-5">
 <h2 class="text-base font-bold">${t(lang, "admin.settings.benchmarks")}</h2><p class="text-xs text-base-content/50">${t(lang, "admin.settings.benchmarksHint")}</p>
-<textarea id="benchmarks" class="textarea textarea-bordered min-h-36 w-full font-mono text-xs" spellcheck="false"></textarea>
+<textarea id="benchmarks" rows="14" class="textarea textarea-bordered min-h-72 w-full font-mono text-xs leading-relaxed" spellcheck="false"></textarea>
 </div></div>
 </div>
 <div class="flex items-center gap-3"><button class="btn btn-primary gap-2 shadow-md shadow-primary/20" type="submit">${icon("check", "h-4 w-4")}${t(lang, "common.save")}</button></div>
@@ -10971,7 +10971,7 @@ var FREE_EN = `<article class="docs wrap">
 <h2>Tuning</h2>
 <ul>
 <li><code>settings.dailyNeurons</code> defaults to 10,000 and cannot exceed <code>MAX_DAILY_NEURONS</code> (default 10,000).</li>
-<li><code>settings.defaultMaxOutputTokens</code> controls the reservation when clients omit <code>max_tokens</code>. Lower it if you see avoidable quota rejections.</li>
+<li><code>settings.defaultMaxOutputTokens</code> controls the reservation when clients omit <code>max_tokens</code> (default 4096). Lower it if you see avoidable quota rejections under strict mode.</li>
 <li>Larger contexts can exceed the entire daily allowance in one request. The proxy rejects those with an explicit estimate before calling upstream.</li>
 <li>With multiple accounts, the aggregate budget is <code>accounts \xD7 10,000</code>; each account is tracked separately.</li>
 </ul>
@@ -11006,7 +11006,7 @@ var FREE_ZH = `<article class="docs wrap">
 <h2>\u8C03\u4F18</h2>
 <ul>
 <li><code>settings.dailyNeurons</code> \u9ED8\u8BA4 10,000\uFF0C\u4E14\u4E0D\u80FD\u8D85\u8FC7 <code>MAX_DAILY_NEURONS</code>\uFF08\u9ED8\u8BA4 10,000\uFF09\u3002</li>
-<li><code>settings.defaultMaxOutputTokens</code> \u63A7\u5236\u5BA2\u6237\u7AEF\u672A\u4F20 <code>max_tokens</code> \u65F6\u7684\u9884\u7559\u91CF\u3002\u5982\u679C\u7ECF\u5E38\u51FA\u73B0\u53EF\u907F\u514D\u7684\u989D\u5EA6\u62D2\u7EDD\uFF0C\u53EF\u4EE5\u8C03\u4F4E\u5B83\u3002</li>
+<li><code>settings.defaultMaxOutputTokens</code> \u63A7\u5236\u5BA2\u6237\u7AEF\u672A\u4F20 <code>max_tokens</code> \u65F6\u7684\u9884\u7559\u91CF\uFF08\u9ED8\u8BA4 4096\uFF09\u3002\u4E25\u683C\u6A21\u5F0F\u4E0B\u5982\u679C\u7ECF\u5E38\u51FA\u73B0\u53EF\u907F\u514D\u7684\u989D\u5EA6\u62D2\u7EDD\uFF0C\u53EF\u4EE5\u8C03\u4F4E\u5B83\u3002</li>
 <li>\u8F83\u5927\u7684\u4E0A\u4E0B\u6587\u53EF\u80FD\u5728\u4E00\u6B21\u8BF7\u6C42\u4E2D\u8017\u5C3D\u6574\u65E5\u989D\u5EA6\u3002\u4EE3\u7406\u4F1A\u5728\u8C03\u7528\u4E0A\u6E38\u524D\u7528\u660E\u786E\u4F30\u7B97\u62D2\u7EDD\u8FD9\u7C7B\u8BF7\u6C42\u3002</li>
 <li>\u591A\u8D26\u53F7\u65F6\u603B\u9884\u7B97\u662F <code>\u8D26\u53F7\u6570 \xD7 10,000</code>\uFF1B\u6BCF\u4E2A\u8D26\u53F7\u5355\u72EC\u8BB0\u8D26\u3002</li>
 </ul>

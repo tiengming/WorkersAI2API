@@ -485,7 +485,7 @@ function bindKeys(){
 }
 async function loadSettings(){
   try{const d=await api('/api/admin/settings');const s=d.settings;state.loaded.settings=true;
-    $('#gateway-id').value=s.gatewayId||'';$('#gateway-skip-cache').checked=!!s.gatewaySkipCache;$('#allow-public').checked=!!s.allowPublic;$('#daily-neurons').value=s.dailyNeurons||10000;$('#default-max').value=s.defaultMaxOutputTokens||1024;$('#quota-enforcement').value=s.quotaEnforcement||'advisory';$('#hide-low-performance').checked=!!s.hideLowPerformance;$('#hide-old-models').checked=!!s.hideOldModels;
+    $('#gateway-id').value=s.gatewayId||'';$('#gateway-skip-cache').checked=!!s.gatewaySkipCache;$('#allow-public').checked=!!s.allowPublic;$('#daily-neurons').value=s.dailyNeurons||10000;$('#default-max').value=s.defaultMaxOutputTokens||4096;$('#quota-enforcement').value=s.quotaEnforcement||'advisory';$('#hide-low-performance').checked=!!s.hideLowPerformance;$('#hide-old-models').checked=!!s.hideOldModels;
     $('#aliases').value=JSON.stringify(s.aliases||{},null,2);$('#benchmarks').value=JSON.stringify(s.benchmarks||{},null,2);
   }catch(e){toast(e.message,false)}
 }
@@ -685,13 +685,13 @@ ${tabHeader(lang, 'admin.nav.settings', 'admin.settings.sub')}
 <label class="form-control"><div class="label pb-1.5"><span class="label-text text-xs font-semibold text-base-content/60">${t(lang, 'admin.settings.gateway')}</span></div><input id="gateway-id" class="input input-bordered input-sm font-mono" placeholder="default"/></label>
 <label class="form-control"><div class="label pb-1.5"><span class="label-text text-xs font-semibold text-base-content/60">${t(lang, 'admin.settings.quotaMode')}</span></div><select id="quota-enforcement" class="select select-bordered select-sm"><option value="advisory">${t(lang, 'admin.settings.quotaMode.advisory')}</option><option value="strict">${t(lang, 'admin.settings.quotaMode.strict')}</option></select></label>
 <label class="form-control"><div class="label pb-1.5"><span class="label-text text-xs font-semibold text-base-content/60">${t(lang, 'admin.settings.daily')}</span></div><input id="daily-neurons" type="number" min="1" max="10000" class="input input-bordered input-sm font-mono"/></label>
-<label class="form-control"><div class="label pb-1.5"><span class="label-text text-xs font-semibold text-base-content/60">${t(lang, 'admin.settings.defaultMax')}</span></div><input id="default-max" type="number" min="1" max="131072" class="input input-bordered input-sm font-mono"/></label>
+<label class="form-control"><div class="label pb-1.5"><span class="label-text text-xs font-semibold text-base-content/60">${t(lang, 'admin.settings.defaultMax')}</span></div><input id="default-max" type="number" min="1" max="262144" class="input input-bordered input-sm font-mono"/></label>
 </div>
 <div class="flex flex-col gap-3 rounded-xl border border-base-300/70 bg-base-200/40 p-4 sm:flex-row sm:items-center sm:justify-between">
 <label class="flex cursor-pointer items-center gap-3"><input id="allow-public" type="checkbox" class="toggle toggle-primary toggle-sm"/><span class="text-sm">${t(lang, 'admin.settings.public')}</span></label>
 <label class="flex cursor-pointer items-center gap-3"><input id="gateway-skip-cache" type="checkbox" class="toggle toggle-primary toggle-sm"/><span class="text-sm">${t(lang, 'admin.settings.gatewaySkipCache')}</span></label>
 </div>
-<p class="text-xs leading-relaxed text-base-content/50">${t(lang, 'admin.settings.quotaModeHint')} ${t(lang, 'admin.settings.quotaHint')}</p>
+<p class="text-xs leading-relaxed text-base-content/50">${t(lang, 'admin.settings.quotaModeHint')} ${t(lang, 'admin.settings.defaultMaxHint')} ${t(lang, 'admin.settings.quotaHint')}</p>
 <div class="rounded-xl border border-base-300/70 bg-base-200/40 p-4">
 <div class="text-[11px] font-semibold uppercase tracking-wider text-base-content/55">${t(lang, 'admin.settings.catalogFilters')}</div>
 <div class="mt-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-8">
@@ -705,11 +705,11 @@ ${tabHeader(lang, 'admin.nav.settings', 'admin.settings.sub')}
 <div class="grid gap-4 lg:grid-cols-2">
 <div class="card border border-base-300/70 bg-base-100 shadow-sm"><div class="card-body gap-3 p-5">
 <h2 class="text-base font-bold">${t(lang, 'admin.settings.aliases')}</h2><p class="text-xs text-base-content/50">${t(lang, 'admin.settings.aliasesHint')}</p>
-<textarea id="aliases" class="textarea textarea-bordered min-h-36 w-full font-mono text-xs" spellcheck="false"></textarea>
+<textarea id="aliases" rows="14" class="textarea textarea-bordered min-h-72 w-full font-mono text-xs leading-relaxed" spellcheck="false"></textarea>
 </div></div>
 <div class="card border border-base-300/70 bg-base-100 shadow-sm"><div class="card-body gap-3 p-5">
 <h2 class="text-base font-bold">${t(lang, 'admin.settings.benchmarks')}</h2><p class="text-xs text-base-content/50">${t(lang, 'admin.settings.benchmarksHint')}</p>
-<textarea id="benchmarks" class="textarea textarea-bordered min-h-36 w-full font-mono text-xs" spellcheck="false"></textarea>
+<textarea id="benchmarks" rows="14" class="textarea textarea-bordered min-h-72 w-full font-mono text-xs leading-relaxed" spellcheck="false"></textarea>
 </div></div>
 </div>
 <div class="flex items-center gap-3"><button class="btn btn-primary gap-2 shadow-md shadow-primary/20" type="submit">${icon('check', 'h-4 w-4')}${t(lang, 'common.save')}</button></div>

@@ -61,7 +61,7 @@ function sanitizeSettings(settings, env, patch = {}) {
 	if (patch.hideOldModels !== undefined) next.hideOldModels = patch.hideOldModels === true;
 	if (patch.allowPublic !== undefined) next.allowPublic = patch.allowPublic === true;
 	if (patch.defaultMaxOutputTokens !== undefined) {
-		next.defaultMaxOutputTokens = Math.min(131_072, Math.max(1, Number(patch.defaultMaxOutputTokens) || 1024));
+		next.defaultMaxOutputTokens = Math.min(262_144, Math.max(1, Number(patch.defaultMaxOutputTokens) || 4096));
 	}
 	if (patch.dailyNeurons !== undefined) {
 		const value = Number(patch.dailyNeurons);

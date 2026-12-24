@@ -30,10 +30,9 @@ export function estimateChatNeurons(model, body, settings) {
 	const rates = tokenRates(model);
 	const promptTokens = estimateTokens(body?.messages || body?.prompt || '') + estimateTokens(body?.tools || null);
 	const requested = Number(body?.max_tokens ?? body?.max_completion_tokens);
-	const fallbackOutput = Math.min(
-		Number(settings?.defaultMaxOutputTokens) || 1024,
-		Number(model?.max_output_tokens) || 1024,
-	);
+	const configuredOutput = Number(settings?.defaultMaxOutputTokens) || 4096;
+	const modelMaxOutput = Number(model?.max_output_tokens) || configuredOutput;
+	const fallbackOutput = Math.min(configuredOutput, modelMaxOutput);
 	const outputTokens = Number.isFinite(requested) && requested > 0 ? requested : fallbackOutput;
 	return costForTokens({ input: promptTokens, cached: 0, output: outputTokens }, rates);
 }

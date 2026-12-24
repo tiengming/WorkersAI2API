@@ -213,6 +213,7 @@ export const DICT = {
 	'admin.settings.sub': { zh: 'AI Gateway 是可选项；免费 Neuron 保护始终是权威。', en: 'AI Gateway is optional; the free-neuron guard remains authoritative.' },
 	'admin.settings.runtime': { zh: '运行时', en: 'Runtime' },
 	'admin.settings.gateway': { zh: 'AI Gateway ID（可选）', en: 'AI Gateway ID (optional)' },
+	'admin.settings.defaultMaxHint': { zh: '客户端未传 max_tokens 时用于额度预留的输出上限；不会截断客户端显式传入的值。默认 4096，最高 262144。', en: 'Output cap used for quota reservation when clients omit max_tokens; explicit client values are never truncated. Default 4096, max 262144.' },
 	'admin.settings.daily': { zh: '每账号每日 Neurons', en: 'Daily neurons per account' },
 	'admin.settings.defaultMax': { zh: '默认最大输出 tokens', en: 'Default max output tokens' },
 	'admin.settings.public': { zh: '公开访问（无需 API 密钥）', en: 'Public access (no API keys)' },
