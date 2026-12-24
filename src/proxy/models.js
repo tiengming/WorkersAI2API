@@ -11,8 +11,14 @@ const CHEAP_MODEL_ALIASES = new Set(['cheapest', 'cheap', 'economy', 'budget']);
 const LONG_CONTEXT_ALIASES = new Set(['long-context', 'largest-context', 'max-context']);
 const NEWEST_MODEL_ALIASES = new Set(['newest', 'latest', 'recent']);
 
+function taskList(task) {
+	if (task == null) return null;
+	return Array.isArray(task) ? task : [task];
+}
+
 function pickAutoModel(catalog, requested, task) {
-	const candidates = catalog.models.filter((item) => item.free && (!task || item.task === task));
+	const tasks = taskList(task);
+	const candidates = catalog.models.filter((item) => item.free && (!tasks || tasks.includes(item.task)));
 	if (candidates.length === 0) return null;
 	const key = String(requested || '').toLowerCase();
 	if (AUTO_MODEL_ALIASES.has(key)) {
@@ -32,13 +38,14 @@ function pickAutoModel(catalog, requested, task) {
 }
 
 export function resolveModel(catalog, requested, settings, { task = null, freeOnly = true } = {}) {
+	const tasks = taskList(task);
 	const hasAlias = Boolean(settings?.aliases && (settings.aliases[requested] || settings.aliases[String(requested).toLowerCase()]));
-	const auto = hasAlias ? null : pickAutoModel(catalog, requested, task);
+	const auto = hasAlias ? null : pickAutoModel(catalog, requested, tasks);
 	const model = auto || findModel(catalog, requested, settings?.aliases || {});
 	if (!model) {
 		const needle = String(requested || '').toLowerCase();
 		const suggestions = catalog.models
-			.filter((item) => item.free && (!task || item.task === task))
+			.filter((item) => item.free && (!tasks || tasks.includes(item.task)))
 			.filter((item) => !needle || item.id.toLowerCase().includes(needle.slice(0, 3)))
 			.slice(0, 5)
 			.map((item) => item.id);
@@ -54,9 +61,9 @@ export function resolveModel(catalog, requested, settings, { task = null, freeOn
 			{ status: 403, code: 'model_requires_paid_plan' },
 		);
 	}
-	if (task && model.task !== task) {
+	if (tasks && !tasks.includes(model.task)) {
 		throw new RequestError(
-			`Model "${model.id}" is a ${model.task} model, not ${task}.`,
+			`Model "${model.id}" is a ${model.task} model, not ${tasks.join(' / ')}.`,
 			{ status: 400, code: 'model_task_mismatch' },
 		);
 	}

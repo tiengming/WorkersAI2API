@@ -249,6 +249,7 @@ function inferCapabilities(raw, props, modalities, task, description) {
 		embedding: task === 'text-embeddings' || task === 'multimodal-embeddings',
 		image_generation: task === 'text-to-image',
 		transcription: task === 'automatic-speech-recognition',
+		realtime: /deepgram\/flux|smart-turn/.test(String(raw?.id || '').toLowerCase()) || task === 'dumb-pipe',
 		speech_synthesis: task === 'text-to-speech',
 		streaming: props.streaming === undefined ? task.includes('text') : truthy(props.streaming),
 		multilingual: /\bmultilingual\b|\b100\+ languages\b/.test(text),

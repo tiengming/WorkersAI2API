@@ -717,6 +717,7 @@ function inferCapabilities(raw, props, modalities, task, description) {
     embedding: task === "text-embeddings" || task === "multimodal-embeddings",
     image_generation: task === "text-to-image",
     transcription: task === "automatic-speech-recognition",
+    realtime: /deepgram\/flux|smart-turn/.test(String(raw?.id || "").toLowerCase()) || task === "dumb-pipe",
     speech_synthesis: task === "text-to-speech",
     streaming: props.streaming === void 0 ? task.includes("text") : truthy(props.streaming),
     multilingual: /\bmultilingual\b|\b100\+ languages\b/.test(text)
@@ -7677,8 +7678,13 @@ var AUTO_MODEL_ALIASES = /* @__PURE__ */ new Set(["auto", "best", "default", "re
 var CHEAP_MODEL_ALIASES = /* @__PURE__ */ new Set(["cheapest", "cheap", "economy", "budget"]);
 var LONG_CONTEXT_ALIASES = /* @__PURE__ */ new Set(["long-context", "largest-context", "max-context"]);
 var NEWEST_MODEL_ALIASES = /* @__PURE__ */ new Set(["newest", "latest", "recent"]);
+function taskList(task) {
+  if (task == null) return null;
+  return Array.isArray(task) ? task : [task];
+}
 function pickAutoModel(catalog, requested, task) {
-  const candidates = catalog.models.filter((item) => item.free && (!task || item.task === task));
+  const tasks = taskList(task);
+  const candidates = catalog.models.filter((item) => item.free && (!tasks || tasks.includes(item.task)));
   if (candidates.length === 0) return null;
   const key = String(requested || "").toLowerCase();
   if (AUTO_MODEL_ALIASES.has(key)) {
@@ -7697,12 +7703,13 @@ function pickAutoModel(catalog, requested, task) {
   return null;
 }
 function resolveModel(catalog, requested, settings, { task = null, freeOnly = true } = {}) {
+  const tasks = taskList(task);
   const hasAlias = Boolean(settings?.aliases && (settings.aliases[requested] || settings.aliases[String(requested).toLowerCase()]));
-  const auto = hasAlias ? null : pickAutoModel(catalog, requested, task);
+  const auto = hasAlias ? null : pickAutoModel(catalog, requested, tasks);
   const model = auto || findModel(catalog, requested, settings?.aliases || {});
   if (!model) {
     const needle = String(requested || "").toLowerCase();
-    const suggestions = catalog.models.filter((item) => item.free && (!task || item.task === task)).filter((item) => !needle || item.id.toLowerCase().includes(needle.slice(0, 3))).slice(0, 5).map((item) => item.id);
+    const suggestions = catalog.models.filter((item) => item.free && (!tasks || tasks.includes(item.task))).filter((item) => !needle || item.id.toLowerCase().includes(needle.slice(0, 3))).slice(0, 5).map((item) => item.id);
     const error = new RequestError(
       `Model "${requested}" was not found in the live Workers AI catalog. Call GET /v1/models for the current list.`,
       { status: 404, code: "model_not_found", extra: { suggestions } }
@@ -7715,9 +7722,9 @@ function resolveModel(catalog, requested, settings, { task = null, freeOnly = tr
       { status: 403, code: "model_requires_paid_plan" }
     );
   }
-  if (task && model.task !== task) {
+  if (tasks && !tasks.includes(model.task)) {
     throw new RequestError(
-      `Model "${model.id}" is a ${model.task} model, not ${task}.`,
+      `Model "${model.id}" is a ${model.task} model, not ${tasks.join(" / ")}.`,
       { status: 400, code: "model_task_mismatch" }
     );
   }
@@ -7803,7 +7810,7 @@ function estimateChatNeurons(model, body, settings) {
 }
 function estimateEmbeddingNeurons(model, body) {
   const rates = tokenRates(model);
-  const tokens = estimateTokens(body?.input || "");
+  const tokens = estimateTokens(body?.input ?? body?.messages ?? "");
   return costForTokens({ input: tokens, cached: 0, output: 0 }, rates);
 }
 function estimateImageNeurons(model, body) {
@@ -8525,7 +8532,8 @@ async function runInference(request, env, ctx, {
   stream = false,
   endpoint = "openai",
   rawBody = null,
-  contentType = "application/json"
+  contentType = "application/json",
+  query = null
 }) {
   const settings = await getSettings(env);
   const limit = Number(settings.dailyNeurons) || 1e4;
@@ -8544,7 +8552,15 @@ async function runInference(request, env, ctx, {
   const accounts = withRemaining.sort((a, b) => b.remaining - a.remaining).map((item) => item.account);
   const estimate = estimateNeuronsForTask(model, task, body, settings);
   const promptTokens = estimateTokens(body?.messages || body?.input || body?.prompt || "");
-  const path = upstreamPath(task, model, endpoint);
+  let path = upstreamPath(task, model, endpoint);
+  if (query && typeof query === "object") {
+    const params = new URLSearchParams();
+    for (const [key, value] of Object.entries(query)) {
+      if (value !== void 0 && value !== null && value !== "") params.set(key, String(value));
+    }
+    const qs = params.toString();
+    if (qs) path += (path.includes("?") ? "&" : "?") + qs;
+  }
   const advisory = settings.quotaEnforcement === "advisory";
   if (!advisory && estimate > limit) {
     throw new InferenceError(
@@ -8586,9 +8602,9 @@ async function runInference(request, env, ctx, {
     };
     const headers = new Headers({
       Authorization: `Bearer ${account.apiToken}`,
-      "Content-Type": contentType,
       Accept: stream ? "text/event-stream" : "application/json"
     });
+    if (contentType) headers.set("Content-Type", contentType);
     if (settings.gatewayId) headers.set("cf-aig-gateway-id", String(settings.gatewayId));
     if (settings.gatewaySkipCache) headers.set("cf-aig-skip-cache", "true");
     const affinity = request.headers.get("x-session-affinity");
@@ -8846,6 +8862,7 @@ async function handleResponses(request, env, ctx, model) {
 }
 
 // src/proxy/embeddings.js
+var EMBEDDING_TASKS = /* @__PURE__ */ new Set(["text-embeddings", "multimodal-embeddings"]);
 async function handleEmbeddings(request, env, ctx, model) {
   let body;
   try {
@@ -8853,35 +8870,150 @@ async function handleEmbeddings(request, env, ctx, model) {
   } catch {
     throw new RequestError("Invalid JSON body", { status: 400 });
   }
-  if (body.input == null) {
+  if (body.input == null && body.messages == null) {
     throw new RequestError("input is required", { status: 400, code: "missing_input", param: "input" });
   }
-  if (model.task !== "text-embeddings") {
+  if (!EMBEDDING_TASKS.has(model.task)) {
     throw new RequestError(`Model "${model.id}" is not an embeddings model.`, { status: 400, code: "model_task_mismatch" });
   }
-  const upstreamBody = { model: model.id, input: body.input };
+  const native = model.task === "multimodal-embeddings" || !model.openai_compatible;
+  const upstreamBody = {};
+  if (!native) upstreamBody.model = model.id;
+  if (body.input != null) upstreamBody.input = body.input;
+  if (body.messages != null) upstreamBody.messages = body.messages;
   if (body.encoding_format) upstreamBody.encoding_format = body.encoding_format;
+  if (body.dimensions != null && Number.isFinite(Number(body.dimensions))) upstreamBody.dimensions = Number(body.dimensions);
   if (body.user) upstreamBody.user = body.user;
   const result = await runInference(request, env, ctx, {
     model,
     task: "embeddings",
-    body: upstreamBody
+    body: upstreamBody,
+    endpoint: native ? "native" : "openai"
   });
-  const data = await result.response.json();
-  const usage = data.usage || null;
-  const actual = usage?.prompt_tokens ? Math.ceil(usage.prompt_tokens / 1e6 * (model.pricing?.tokens?.input_neurons_per_million || 5e4)) : result.estimate;
-  const settlement = await result.settle(Math.max(1, actual), usage || { prompt_tokens: null, total_tokens: null });
+  let data;
+  try {
+    data = await result.response.json();
+  } catch {
+    const text = await result.response.text().catch(() => "");
+    await result.settle(result.estimate);
+    throw new RequestError(`Cloudflare returned a non-JSON response: ${text.slice(0, 200)}`, { status: 502, code: "upstream_invalid_response" });
+  }
+  const payload = data?.result ?? data;
+  const rawItems = Array.isArray(payload?.data) ? payload.data : Array.isArray(payload?.embeddings) ? payload.embeddings : Array.isArray(payload) ? payload : [];
+  const normalized = rawItems.map((item, index) => {
+    if (item && typeof item === "object" && "embedding" in item) {
+      return { object: "embedding", index: item.index ?? index, ...item };
+    }
+    return { object: "embedding", index, embedding: item };
+  });
+  const usage = payload?.usage || data?.usage || null;
+  const promptTokens = Number(usage?.prompt_tokens ?? usage?.total_tokens ?? 0);
+  const rate = model.pricing?.tokens?.input_neurons_per_million || 5e4;
+  const actual = promptTokens > 0 ? Math.ceil(promptTokens / 1e6 * rate) : result.estimate;
+  const settlement = await result.settle(Math.max(1, actual), usage || { prompt_tokens: promptTokens || null, total_tokens: promptTokens || null });
   const headers = inferenceHeaders(result, { "Content-Type": "application/json; charset=utf-8" });
   headers.set("x-quota-remaining", String(settlement?.remaining ?? 0));
-  if (data.model) data.model = body.model || model.id;
-  return json(data, { headers });
+  return json({
+    object: "list",
+    data: normalized,
+    model: body.model || model.id,
+    ...usage ? { usage: { ...usage, prompt_tokens: promptTokens, total_tokens: Number(usage.total_tokens ?? promptTokens) } } : {}
+  }, { headers });
 }
 
 // src/proxy/media.js
+function bytesToBase64(bytes) {
+  let binary = "";
+  const chunk = 32768;
+  for (let index = 0; index < bytes.length; index += chunk) {
+    binary += String.fromCharCode.apply(null, bytes.subarray(index, index + chunk));
+  }
+  return btoa(binary);
+}
 function parseSize(size, fallback = 1024) {
   const match = String(size || "").match(/(\d+)\s*[x×]\s*(\d+)/i);
   if (!match) return { width: fallback, height: fallback };
   return { width: Number(match[1]), height: Number(match[2]) };
+}
+function clamp2(value, min, max) {
+  return Math.min(max, Math.max(min, value));
+}
+function decodeDataUri(value) {
+  const match = /^data:([^;,]+)?(;base64)?,([\s\S]*)$/.exec(String(value || ""));
+  if (!match) return null;
+  const contentType = match[1] || "application/octet-stream";
+  if (match[2]) {
+    const binary = atob(match[3]);
+    const bytes = new Uint8Array(binary.length);
+    for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
+    return { bytes, contentType };
+  }
+  return { bytes: new TextEncoder().encode(decodeURIComponent(match[3])), contentType };
+}
+function extensionFor(contentType) {
+  if (/png/i.test(contentType)) return "png";
+  if (/webp/i.test(contentType)) return "webp";
+  if (/gif/i.test(contentType)) return "gif";
+  return "jpg";
+}
+function referenceImages(body) {
+  const refs = [];
+  if (Array.isArray(body.images)) refs.push(...body.images);
+  if (body.image != null) refs.push(body.image);
+  for (let index = 0; index < 4; index += 1) {
+    if (body[`input_image_${index}`] != null) refs.push(body[`input_image_${index}`]);
+  }
+  return refs;
+}
+function isFlux2(modelId) {
+  return /flux-2/.test(modelId);
+}
+function isFlux1Schnell(modelId) {
+  return /flux-1-schnell/.test(modelId);
+}
+function defaultImageSize(modelId) {
+  if (/lucid-origin|phoenix/.test(modelId)) return 1120;
+  return 1024;
+}
+function buildImageRequest(model, body, width, height, index) {
+  const prompt = String(body.prompt);
+  const requestedSteps = Number(body.steps ?? body.num_steps);
+  if (isFlux2(model.id)) {
+    const form = new FormData();
+    form.append("prompt", prompt);
+    const steps = Number.isFinite(requestedSteps) && requestedSteps > 0 ? Math.min(50, requestedSteps) : 25;
+    form.append("steps", String(steps));
+    form.append("width", String(width));
+    form.append("height", String(height));
+    if (body.guidance != null) form.append("guidance", String(Number(body.guidance)));
+    if (body.seed != null) form.append("seed", String(Number(body.seed) + index));
+    const refs = referenceImages(body);
+    for (let refIndex = 0; refIndex < Math.min(4, refs.length); refIndex += 1) {
+      const ref = refs[refIndex];
+      const uri = typeof ref === "string" ? ref : ref?.url || ref?.data || null;
+      const decoded = decodeDataUri(uri);
+      if (!decoded) continue;
+      const blob = new Blob([decoded.bytes], { type: decoded.contentType });
+      form.append(`input_image_${refIndex}`, blob, `image_${refIndex}.${extensionFor(decoded.contentType)}`);
+    }
+    return {
+      payload: { prompt, steps, width, height },
+      rawBody: form,
+      contentType: null
+      // let fetch set multipart boundary
+    };
+  }
+  if (isFlux1Schnell(model.id)) {
+    const steps = Number.isFinite(requestedSteps) && requestedSteps > 0 ? clamp2(Math.round(requestedSteps), 1, 8) : 4;
+    const payload2 = { prompt, steps };
+    return { payload: payload2, rawBody: null, contentType: "application/json" };
+  }
+  const payload = { prompt, width, height };
+  if (Number.isFinite(requestedSteps) && requestedSteps > 0) payload.steps = Math.round(requestedSteps);
+  if (body.seed != null) payload.seed = Number(body.seed) + index;
+  if (body.negative_prompt) payload.negative_prompt = String(body.negative_prompt);
+  if (body.guidance != null) payload.guidance = Number(body.guidance);
+  return { payload, rawBody: null, contentType: "application/json" };
 }
 async function handleImages(request, env, ctx, model) {
   let body;
@@ -8893,27 +9025,43 @@ async function handleImages(request, env, ctx, model) {
   if (!body.prompt) {
     throw new RequestError("prompt is required", { status: 400, code: "missing_prompt", param: "prompt" });
   }
-  const count = Math.min(4, Math.max(1, Number(body.n) || 1));
-  const { width, height } = parseSize(body.size);
+  const count = clamp2(Number(body.n) || 1, 1, 4);
+  const fallback = defaultImageSize(model.id);
+  const parsed = parseSize(body.size, fallback);
+  const width = clamp2(parsed.width, 64, 2048);
+  const height = clamp2(parsed.height, 64, 2048);
   const data = [];
   let lastResult = null;
   for (let index = 0; index < count; index += 1) {
-    const upstreamBody = {
-      prompt: String(body.prompt),
-      width,
-      height,
-      steps: Number(body.steps ?? body.num_steps ?? 4)
-    };
-    if (body.seed != null) upstreamBody.seed = Number(body.seed) + index;
-    if (body.negative_prompt) upstreamBody.negative_prompt = body.negative_prompt;
-    if (body.guidance != null) upstreamBody.guidance = Number(body.guidance);
+    const built = buildImageRequest(model, body, width, height, index);
     const result = await runInference(request, env, ctx, {
       model,
       task: "image",
-      body: upstreamBody
+      body: built.payload,
+      endpoint: "native",
+      rawBody: built.rawBody,
+      contentType: built.contentType
     });
-    const response = await result.response.json();
-    const image = response?.result?.image || response?.image || response?.result?.images?.[0];
+    const contentType = (result.response.headers.get("Content-Type") || "").toLowerCase();
+    let image = null;
+    let response = null;
+    if (contentType.includes("image/") || contentType.includes("octet-stream")) {
+      const bytes = new Uint8Array(await result.response.arrayBuffer());
+      image = bytesToBase64(bytes);
+    } else {
+      try {
+        response = await result.response.json();
+      } catch {
+        const text = await result.response.text().catch(() => "");
+        await result.settle(result.estimate);
+        throw new RequestError(`Cloudflare returned an unreadable image response: ${text.slice(0, 200)}`, { status: 502, code: "upstream_invalid_response" });
+      }
+      const payload = response?.result ?? response;
+      if (typeof payload === "string") image = payload;
+      else if (payload && typeof payload === "object") {
+        image = payload.image || payload.images?.[0] || payload.result?.image || payload.data?.[0]?.b64_json || null;
+      }
+    }
     if (!image) {
       await result.settle(result.estimate);
       throw new RequestError("Cloudflare returned no image data.", { status: 502, code: "upstream_invalid_response" });
@@ -8922,7 +9070,6 @@ async function handleImages(request, env, ctx, model) {
     lastResult = result;
     data.push({
       b64_json: image,
-      url: response?.result?.url || void 0,
       revised_prompt: body.prompt
     });
   }
@@ -8940,14 +9087,36 @@ async function handleRun(request, env, ctx, model) {
   } catch {
     throw new RequestError("Invalid JSON body", { status: 400 });
   }
-  const inputs = body.inputs ?? body.input ?? body;
+  const { model: _modelName, inputs: bodyInputs, input: bodyInput, ...rest } = body;
+  const inputs = bodyInputs ?? bodyInput ?? rest;
+  let payload = inputs;
+  let rawBody = null;
+  let contentType = "application/json";
+  if (model.task === "image-classification") {
+    const imageValue = typeof inputs === "string" ? inputs : inputs?.image;
+    const decoded = typeof imageValue === "string" ? decodeDataUri(imageValue) : null;
+    if (decoded) {
+      rawBody = decoded.bytes;
+      contentType = decoded.contentType || "image/jpeg";
+      payload = {};
+    }
+  }
   const result = await runInference(request, env, ctx, {
     model,
     task: "generic",
-    body: inputs,
-    endpoint: "native"
+    body: payload,
+    endpoint: "native",
+    rawBody,
+    contentType
   });
-  const response = await result.response.json();
+  let response;
+  try {
+    response = await result.response.json();
+  } catch {
+    const text = await result.response.text().catch(() => "");
+    await result.settle(result.estimate);
+    throw new RequestError(`Cloudflare returned a non-JSON response: ${text.slice(0, 200)}`, { status: 502, code: "upstream_invalid_response" });
+  }
   await result.settle(result.estimate);
   const headers = inferenceHeaders(result, { "Content-Type": "application/json; charset=utf-8" });
   return json({
@@ -8963,6 +9132,12 @@ async function handleRerank(request, env, ctx, model) {
     body = await request.json();
   } catch {
     throw new RequestError("Invalid JSON body", { status: 400 });
+  }
+  if (!/rerank/i.test(model.id)) {
+    throw new RequestError(
+      `Model "${model.id}" is a general classifier, not a reranker. Use /v1/run for classification tasks.`,
+      { status: 400, code: "model_not_reranker" }
+    );
   }
   if (!body.query) throw new RequestError("query is required", { status: 400, code: "missing_query" });
   if (!Array.isArray(body.documents) || body.documents.length === 0) {
@@ -8992,6 +9167,31 @@ async function handleRerank(request, env, ctx, model) {
 }
 
 // src/proxy/audio.js
+function bytesToBase642(bytes) {
+  let binary = "";
+  const chunk = 32768;
+  for (let index = 0; index < bytes.length; index += chunk) {
+    binary += String.fromCharCode.apply(null, bytes.subarray(index, index + chunk));
+  }
+  return btoa(binary);
+}
+function base64ToBytes(value) {
+  const binary = atob(value);
+  const bytes = new Uint8Array(binary.length);
+  for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
+  return bytes;
+}
+function audioExtension(contentType) {
+  const type = String(contentType || "").toLowerCase();
+  if (type.includes("mpeg") || type.includes("mp3")) return "mp3";
+  if (type.includes("wav")) return "wav";
+  if (type.includes("ogg")) return "ogg";
+  if (type.includes("opus")) return "opus";
+  if (type.includes("flac")) return "flac";
+  if (type.includes("aac")) return "aac";
+  if (type.includes("pcm")) return "pcm";
+  return "mp3";
+}
 async function handleTranscription(request, env, ctx, model) {
   let form;
   try {
@@ -9006,33 +9206,69 @@ async function handleTranscription(request, env, ctx, model) {
   if (file.size > 25 * 1024 * 1024) {
     throw new RequestError("Audio file is larger than the 25 MB limit.", { status: 413, code: "request_too_large" });
   }
+  const modelId = String(model.id || "").toLowerCase();
+  if (modelId.includes("deepgram/flux")) {
+    throw new RequestError(
+      `Model "${model.id}" is a realtime WebSocket-only speech model and cannot be called through /v1/audio/transcriptions. Use @cf/deepgram/nova-3 or @cf/openai/whisper-large-v3-turbo for HTTP transcription.`,
+      { status: 400, code: "streaming_only_model" }
+    );
+  }
   const language = form.get("language");
   const prompt = form.get("prompt");
   const responseFormat = form.get("response_format") || "json";
-  const temperature = form.get("temperature");
-  const body = {};
-  if (language) body.language = String(language);
-  if (prompt) body.prompt = String(prompt);
-  if (temperature) body.temperature = Number(temperature);
-  if (responseFormat === "verbose_json") body.vtt = true;
+  const task = form.get("task");
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const mediaType = file.type || "audio/mpeg";
+  let body = {};
+  let rawBody = null;
+  let contentType = "application/json";
+  let query = null;
+  if (/whisper-large/.test(modelId)) {
+    body = { audio: bytesToBase642(bytes) };
+    if (task === "translate" || task === "transcribe") body.task = task;
+    if (language) body.language = String(language);
+    if (prompt) body.initial_prompt = String(prompt);
+    if (form.get("vad_filter") === "true") body.vad_filter = true;
+    rawBody = JSON.stringify(body);
+    contentType = "application/json";
+  } else {
+    rawBody = bytes;
+    contentType = mediaType;
+    if (modelId.includes("deepgram/nova")) {
+      query = { smart_format: "true", punctuate: "true" };
+      if (language) query.language = String(language);
+      if (form.get("detect_language") === "true") query.detect_language = "true";
+    }
+  }
   const result = await runInference(request, env, ctx, {
     model,
     task: "transcription",
     body,
     endpoint: "native",
-    rawBody: await file.arrayBuffer(),
-    contentType: file.type || "audio/mpeg"
+    rawBody,
+    contentType,
+    query
   });
-  const contentType = result.response.headers.get("Content-Type") || "";
+  const upstreamType = (result.response.headers.get("Content-Type") || "").toLowerCase();
   let data;
-  if (contentType.includes("json")) {
+  if (upstreamType.includes("json")) {
     data = await result.response.json();
   } else {
-    const text2 = await result.response.text();
-    data = { text: text2 };
+    data = { text: await result.response.text() };
   }
-  const output = data?.result ?? data;
-  const text = output?.text ?? "";
+  const output = data?.result ?? data ?? {};
+  const alt = output?.results?.channels?.[0]?.alternatives?.[0] || null;
+  const text = output?.text ?? alt?.transcript ?? (typeof output === "string" ? output : "") ?? "";
+  const vtt = output?.vtt || "";
+  const detectedLanguage = output?.transcription_info?.language || output?.language || language || alt?.languages?.[0] || null;
+  const duration = output?.transcription_info?.duration ?? output?.metadata?.duration ?? null;
+  const segments = output?.segments || null;
+  const words = output?.words || (Array.isArray(alt?.words) ? alt.words.map((word) => ({
+    word: word.punctuated_word || word.word,
+    start: word.start,
+    end: word.end,
+    confidence: word.confidence
+  })) : null);
   await result.settle(result.estimate, null);
   const headers = inferenceHeaders(result, { "Content-Type": "application/json; charset=utf-8" });
   if (responseFormat === "text") {
@@ -9041,26 +9277,46 @@ async function handleTranscription(request, env, ctx, model) {
   }
   if (responseFormat === "vtt") {
     headers.set("Content-Type", "text/vtt; charset=utf-8");
-    return new Response(output?.vtt || text, { headers });
+    return new Response(vtt || text, { headers });
   }
   if (responseFormat === "srt") {
     headers.set("Content-Type", "application/x-subrip; charset=utf-8");
-    return new Response(output?.vtt ? vttToSrt(output.vtt) : text, { headers });
+    return new Response(vtt ? vttToSrt(vtt) : text, { headers });
   }
   if (responseFormat === "verbose_json") {
     return json({
-      task: "transcribe",
-      language: language || null,
-      duration: output?.duration ?? null,
+      task: task === "translate" ? "translate" : "transcribe",
+      language: detectedLanguage,
+      duration,
       text,
-      segments: output?.segments || null,
-      words: output?.words || null
+      segments,
+      words
     }, { headers });
   }
   return json({ text }, { headers });
 }
 function vttToSrt(vtt) {
   return String(vtt).replace(/^WEBVTT[^\n]*\n+/i, "").replace(/(\d{2}:\d{2}:\d{2})\.(\d{3})/g, "$1,$2").replace(/\n{3,}/g, "\n\n").trim();
+}
+function auraOptions(body) {
+  const input = { text: String(body.input) };
+  const speaker = body.speaker || body.voice;
+  if (speaker) input.speaker = String(speaker);
+  const format = String(body.response_format || "mp3").toLowerCase();
+  if (format === "mp3") input.encoding = "mp3";
+  else if (format === "opus") {
+    input.encoding = "opus";
+    input.container = "ogg";
+  } else if (format === "aac") input.encoding = "aac";
+  else if (format === "flac") input.encoding = "flac";
+  else if (format === "wav") {
+    input.encoding = "linear16";
+    input.container = "wav";
+  } else if (format === "pcm") {
+    input.encoding = "linear16";
+    input.container = "none";
+  }
+  return input;
 }
 async function handleSpeech(request, env, ctx, model) {
   let body;
@@ -9076,10 +9332,9 @@ async function handleSpeech(request, env, ctx, model) {
   if (model.id.includes("melotts")) {
     input = { prompt: String(body.input), lang: body.language || body.lang || "en" };
   } else if (model.id.includes("aura")) {
-    input = { text: String(body.input) };
-    if (body.voice) input.voice = String(body.voice);
+    input = auraOptions(body);
   } else {
-    input = { prompt: String(body.input) };
+    input = { text: String(body.input) };
   }
   const result = await runInference(request, env, ctx, {
     model,
@@ -9090,10 +9345,11 @@ async function handleSpeech(request, env, ctx, model) {
   const upstreamType = result.response.headers.get("Content-Type") || "audio/mpeg";
   if (upstreamType.includes("json")) {
     const data = await result.response.json();
-    const audio = data?.result?.audio || data?.audio || data?.result;
+    const payload = data?.result ?? data;
+    const audio = typeof payload === "string" ? payload : payload?.audio || payload?.audio_base64;
     await result.settle(result.estimate);
     if (typeof audio === "string") {
-      const bytes = Uint8Array.from(atob(audio), (char) => char.charCodeAt(0));
+      const bytes = base64ToBytes(audio);
       return new Response(bytes, {
         headers: inferenceHeaders(result, { "Content-Type": "audio/mpeg" })
       });
@@ -9106,7 +9362,7 @@ async function handleSpeech(request, env, ctx, model) {
     }
   });
   const headers = inferenceHeaders(result, { "Content-Type": upstreamType });
-  headers.set("Content-Disposition", 'inline; filename="speech.mp3"');
+  headers.set("Content-Disposition", `inline; filename="speech.${audioExtension(upstreamType)}"`);
   return new Response(result.response.body.pipeThrough(transform), { headers });
 }
 
@@ -10968,7 +11224,7 @@ async function handleV1(request, env, ctx) {
   if (path === "/v1/embeddings" && request.method === "POST") {
     const body = await previewJson(request);
     if (!body?.model) throw new RequestError("model is required", { status: 400, code: "missing_model" });
-    const model = resolve(body.model, { task: "text-embeddings" });
+    const model = resolve(body.model, { task: ["text-embeddings", "multimodal-embeddings"] });
     return handleEmbeddings(request, env, ctx, model);
   }
   if (path === "/v1/images/generations" && request.method === "POST") {

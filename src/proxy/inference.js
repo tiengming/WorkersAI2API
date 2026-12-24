@@ -95,6 +95,7 @@ export async function runInference(request, env, ctx, {
 	endpoint = 'openai',
 	rawBody = null,
 	contentType = 'application/json',
+	query = null,
 }) {
 	const settings = await getSettings(env);
 	const limit = Number(settings.dailyNeurons) || 10_000;
@@ -120,7 +121,15 @@ export async function runInference(request, env, ctx, {
 
 	const estimate = estimateNeuronsForTask(model, task, body, settings);
 	const promptTokens = estimateTokens(body?.messages || body?.input || body?.prompt || '');
-	const path = upstreamPath(task, model, endpoint);
+	let path = upstreamPath(task, model, endpoint);
+	if (query && typeof query === 'object') {
+		const params = new URLSearchParams();
+		for (const [key, value] of Object.entries(query)) {
+			if (value !== undefined && value !== null && value !== '') params.set(key, String(value));
+		}
+		const qs = params.toString();
+		if (qs) path += (path.includes('?') ? '&' : '?') + qs;
+	}
 
 	const advisory = settings.quotaEnforcement === 'advisory';
 	if (!advisory && estimate > limit) {
@@ -167,9 +176,9 @@ export async function runInference(request, env, ctx, {
 
 		const headers = new Headers({
 			Authorization: `Bearer ${account.apiToken}`,
-			'Content-Type': contentType,
 			Accept: stream ? 'text/event-stream' : 'application/json',
 		});
+		if (contentType) headers.set('Content-Type', contentType);
 		if (settings.gatewayId) headers.set('cf-aig-gateway-id', String(settings.gatewayId));
 		if (settings.gatewaySkipCache) headers.set('cf-aig-skip-cache', 'true');
 		const affinity = request.headers.get('x-session-affinity');

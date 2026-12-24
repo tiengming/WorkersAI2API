@@ -163,7 +163,7 @@ async function handleV1(request, env, ctx) {
 	if (path === '/v1/embeddings' && request.method === 'POST') {
 		const body = await previewJson(request);
 		if (!body?.model) throw new RequestError('model is required', { status: 400, code: 'missing_model' });
-		const model = resolve(body.model, { task: 'text-embeddings' });
+		const model = resolve(body.model, { task: ['text-embeddings', 'multimodal-embeddings'] });
 		return handleEmbeddings(request, env, ctx, model);
 	}
 

@@ -178,6 +178,23 @@ curl https://<worker>.workers.dev/v1/messages \
 
 ---
 
+## 不同能力模型的端点适配
+
+不同任务的原生 API 请求/响应形状并不一致，网关已按模型族适配（均有集成测试覆盖）：
+
+| 能力 | 端点 | 说明 |
+|---|---|---|
+| 文本生成 | `/v1/chat/completions`、`/v1/responses` | 走 Cloudflare OpenAI 兼容接口；`gpt-oss` 支持 Responses |
+| 文本向量 | `/v1/embeddings` | 走 `/ai/v1/embeddings`（bge、plamo、qwen3-embedding 等） |
+| 多模态向量 | `/v1/embeddings` | `embeddinggemma-2` 走原生 `/ai/run`，支持 `input` / `messages`、`dimensions`、`encoding_format` |
+| 图像生成 | `/v1/images/generations` | FLUX.2 系列自动使用 `multipart/form-data`（支持 `image`/`images` 参考图，仅 data URI）；FLUX.1 schnell 仅发送 `{prompt, steps}`；phoenix 等二进制图像响应自动转 `b64_json` |
+| 文本转语音 | `/v1/audio/speech` | Aura：`voice` → `speaker`，`response_format` → `encoding`/`container`；二进制音频流式透传 |
+| 语音转文本 | `/v1/audio/transcriptions` | whisper-large-v3-turbo 使用 JSON base64 `audio`；基础 Whisper 与 Deepgram nova-3 使用原始音频流（nova-3 选项通过 query 传递）；Deepgram Flux 为实时 WebSocket 模型，HTTP 调用返回 `400 streaming_only_model` |
+| 重排序 | `/v1/rerank` | 仅接受 bge-reranker 系列；通用分类模型请用 `/v1/run` |
+| 图像分类 / 图生文 / 翻译等 | `/v1/run` | 自动剥离 `model` 字段；图像分类支持 data URI `image` 并转为二进制上传 |
+
+---
+
 ## 免费额度是怎么守住的
 
 1. **估算**：按约 3.6 字符/token、每张图片 850 token 保守估算 prompt，再结合 `max_tokens`（或默认输出上限）和模型实时 neuron 单价计算预留量。原生 `/v1/run` 任务按输入大小预留，最低 1,000 neurons；图片、语音、转录按步数/字符数/时长估算。
@@ -218,7 +235,7 @@ curl https://<worker>.workers.dev/v1/messages \
 ```bash
 npm install
 npm run dev        # 本地 wrangler dev
-npm test           # 74 个单元 + 集成测试（Workers 运行时）
+npm test           # 87 个单元 + 集成测试（Workers 运行时）
 npm run check      # 测试 + 构建
 npm run build      # 生成单文件 _worker.js（Pages 用）
 ```

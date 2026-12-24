@@ -40,7 +40,7 @@ export function estimateChatNeurons(model, body, settings) {
 
 export function estimateEmbeddingNeurons(model, body) {
 	const rates = tokenRates(model);
-	const tokens = estimateTokens(body?.input || '');
+	const tokens = estimateTokens(body?.input ?? body?.messages ?? '');
 	return costForTokens({ input: tokens, cached: 0, output: 0 }, rates);
 }
 
