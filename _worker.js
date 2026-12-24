@@ -10668,13 +10668,56 @@ function escapeAttr(value) {
 function shell({ title, description = "", body, script = "", authenticated = null, lang = "zh" }) {
   const dictionary = JSON.stringify(clientDictionary(lang)).replace(/</g, "\\u003c");
   const authScript = authenticated === null ? "" : `window.__AUTHENTICATED__=${authenticated ? "true" : "false"};`;
-  return `<!doctype html><html lang="${lang === "zh" ? "zh-CN" : "en"}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  return `<!doctype html><html lang="${lang === "zh" ? "zh-CN" : "en"}" data-theme="light"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${escapeAttr(title)}</title><meta name="description" content="${escapeAttr(description)}">
-<script src="https://cdn.tailwindcss.com"></script>
-<script>window.tailwind={config:{darkMode:'class'}}</script>
-<link href="https://cdn.jsdelivr.net/npm/daisyui@4.12.10/dist/full.min.css" rel="stylesheet" type="text/css" />
+<script src="https://cdn.tailwindcss.com?plugins=daisyui"></script>
+<script>
+window.tailwind = {
+  config: {
+    darkMode: ['class','[data-theme="dark"]'],
+    theme: {
+      extend: {
+        colors: {
+          violet: {
+            50:'#f5f3ff',100:'#ede9fe',200:'#ddd6fe',300:'#c4b5fd',400:'#a78bfa',
+            500:'#8b5cf6',600:'#7c3aed',700:'#6d28d9',800:'#5b21b6',900:'#4c1d95'
+          }
+        },
+        fontFamily: { sans: ['Inter','ui-sans-serif','system-ui','sans-serif'] }
+      }
+    },
+    daisyui: {
+      themes: [
+        {
+          light: {
+            primary:'#7c3aed', 'primary-content':'#ffffff',
+            secondary:'#a78bfa', 'secondary-content':'#1f1235',
+            accent:'#c4b5fd', 'accent-content':'#1f1235',
+            neutral:'#1f2937', 'neutral-content':'#f9fafb',
+            'base-100':'#ffffff', 'base-200':'#f5f3ff', 'base-300':'#ede9fe',
+            'base-content':'#1f2937',
+            info:'#3b82f6', success:'#10b981', warning:'#f59e0b', error:'#ef4444'
+          },
+          dark: {
+            primary:'#8b5cf6', 'primary-content':'#ffffff',
+            secondary:'#a78bfa', 'secondary-content':'#f5f3ff',
+            accent:'#c4b5fd', 'accent-content':'#1f1235',
+            neutral:'#374151', 'neutral-content':'#f9fafb',
+            'base-100':'#0f0a1f', 'base-200':'#1a1033', 'base-300':'#2a1f4a',
+            'base-content':'#e9e4ff',
+            info:'#60a5fa', success:'#34d399', warning:'#fbbf24', error:'#f87171'
+          }
+        }
+      ]
+    }
+  }
+};
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
 <style>${BASE_CSS}</style></head><body>${body}
-<script>window.__LANG__=${JSON.stringify(lang)};window.__I18N__=${dictionary};${authScript}</script>
+<script>window.__LANG__=${JSON.stringify(lang)};window.__I18N__=${dictionary};${authScript}
+(function(){const t=localStorage.getItem('theme')||'light';document.documentElement.setAttribute('data-theme',t);document.documentElement.classList.toggle('dark',t==='dark');})();</script>
 <script>${CLIENT_HELPERS}${script}</script></body></html>`;
 }
 function nav(lang, { status = false } = {}) {
@@ -10682,6 +10725,7 @@ function nav(lang, { status = false } = {}) {
 <a class="brand" href="/?lang=${lang}"><span class="mark">W</span> ${t(lang, "brand.name")}</a>
 ${status ? `<span class="pill"><span class="dot" id="health-dot"></span><span id="health-text">${t(lang, "nav.status.checking")}</span></span>` : ""}
 <span class="spacer"></span>
+<button class="btn btn-sm btn-ghost" onclick="(function(){const d=document.documentElement;const t=d.getAttribute('data-theme')==='dark'?'light':'dark';d.setAttribute('data-theme',t);d.classList.toggle('dark',t==='dark');localStorage.setItem('theme',t);})()">Theme</button>
 <div class="lang-switch" role="group" aria-label="Language">
 <a href="?lang=zh" hreflang="zh" class="${lang === "zh" ? "active" : ""}">${t(lang, "nav.lang.zh")}</a>
 <a href="?lang=en" hreflang="en" class="${lang === "en" ? "active" : ""}">${t(lang, "nav.lang.en")}</a>
