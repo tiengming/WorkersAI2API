@@ -19,6 +19,10 @@ export const DEFAULT_SETTINGS = {
 	aliases: {},
 	/** Optional map of model id -> performance score (0-100), for operators with their own evals. */
 	benchmarks: {},
+	/** Hide tier-D low-performance models from the catalog (off by default: show every available model). */
+	hideLowPerformance: false,
+	/** Hide models released more than two years ago (off by default). */
+	hideOldModels: false,
 };
 
 let memory = { config: null, expires: 0 };
@@ -83,6 +87,8 @@ function normalizeConfig(input) {
 	settings.dailyNeurons = Math.max(0, Number(settings.dailyNeurons) || DEFAULT_SETTINGS.dailyNeurons);
 	settings.defaultMaxOutputTokens = Math.max(1, Number(settings.defaultMaxOutputTokens) || 1024);
 	settings.quotaEnforcement = settings.quotaEnforcement === 'advisory' ? 'advisory' : 'strict';
+	settings.hideLowPerformance = settings.hideLowPerformance === true;
+	settings.hideOldModels = settings.hideOldModels === true;
 	settings.gatewaySkipCache = settings.gatewaySkipCache === true;
 	settings.allowPublic = settings.allowPublic === true;
 

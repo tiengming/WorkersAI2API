@@ -618,3 +618,52 @@ describe('admin API', () => {
 		expect(used.status).toBe(200);
 	});
 });
+
+describe('catalog filtering toggles', () => {
+	function liveCatalogMock() {
+		return mockFetch(async (input) => {
+			const target = String(input);
+			if (target.includes('/ai/models/search')) {
+				if (target.includes('format=openrouter')) return upstreamJson({ success: true, result: [] });
+				return upstreamJson({
+					success: true,
+					result: [{
+						id: '@cf/test/old-weak',
+						name: 'Old Weak',
+						description: 'tiny old model',
+						task: { name: 'Text Generation' },
+						created_at: '2020-01-01T00:00:00Z',
+					}],
+				});
+			}
+			return new Response('# Pricing\n\n10,000 Neurons per day\n', { status: 200 });
+		});
+	}
+
+	it('shows every available model by default, including low-performance and old ones', async () => {
+		liveCatalogMock();
+		const catalog = await getCatalog(env, null, { force: true });
+		expect(catalog.models.map((model) => model.id)).toContain('@cf/test/old-weak');
+		expect(catalog.meta.available_models).toBeGreaterThanOrEqual(1);
+		expect(catalog.meta.low_performance_models).toBe(1);
+		expect(catalog.meta.old_models).toBe(1);
+		expect(catalog.meta.hidden_low_performance).toBe(0);
+		expect(catalog.meta.hidden_old).toBe(0);
+	});
+
+	it('hides tier-D models when hideLowPerformance is enabled', async () => {
+		await seedConfig({ settings: { hideLowPerformance: true } });
+		liveCatalogMock();
+		const catalog = await getCatalog(env, null, { force: true });
+		expect(catalog.models.map((model) => model.id)).not.toContain('@cf/test/old-weak');
+		expect(catalog.meta.hidden_low_performance).toBe(1);
+	});
+
+	it('hides old models when hideOldModels is enabled', async () => {
+		await seedConfig({ settings: { hideOldModels: true } });
+		liveCatalogMock();
+		const catalog = await getCatalog(env, null, { force: true });
+		expect(catalog.models.map((model) => model.id)).not.toContain('@cf/test/old-weak');
+		expect(catalog.meta.hidden_old).toBe(1);
+	});
+});

@@ -170,7 +170,9 @@ curl https://<worker>.workers.dev/v1/messages \
 
 可用 `npm run sync:catalog` 从官方文档重新生成快照（不需要 Cloudflare 凭据）。实时目录缓存 7 天，管理面板的 **Refresh catalog** 会强制重新拉取；本次升级把缓存 key 升到 `catalog:cache:v4`，部署后自动失效旧缓存。
 
-目录会隐藏 `performance.tier === 'D'` 的低性能模型和发布时间超过两年的旧模型，并在首页/后台显示被隐藏的数量；其余模型按性能排序。
+目录默认展示账号可用的**全部**免费 `@cf/` 模型（低性能与旧模型不会自动删除）。如需精简列表，可在管理面板 **Settings → 目录过滤（可选）** 开启“隐藏低性能模型（D 级）”和/或“隐藏两年前发布的旧模型”，开启后首页/后台会显示隐藏数量。
+
+> 说明：Cloudflare 控制台/统一 AI 模型目录显示的 300+ 模型包含通过 AI Gateway 访问的外部提供商（OpenAI、Anthropic、Google 等），它们不属于 Workers AI 免费 Neuron 池，本项目只列出 `@cf/` Workers AI 模型。
 
 性能评分是**公开的启发式估计**，由参数量、能力（reasoning / tools / vision / structured output）、上下文长度、发布时间和价格档位加权得到，分为 S/A/B/C/D 五档。它不是第三方 benchmark。你可以在管理面板的 **Performance overrides** 中用自己的评测分数覆盖（模型 ID → 0–100），覆盖值会占 45% 权重。
 
@@ -235,7 +237,7 @@ curl https://<worker>.workers.dev/v1/messages \
 ```bash
 npm install
 npm run dev        # 本地 wrangler dev
-npm test           # 87 个单元 + 集成测试（Workers 运行时）
+npm test           # 90 个单元 + 集成测试（Workers 运行时）
 npm run check      # 测试 + 构建
 npm run build      # 生成单文件 _worker.js（Pages 用）
 ```

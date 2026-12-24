@@ -57,6 +57,8 @@ function sanitizeSettings(settings, env, patch = {}) {
 	if (patch.gatewayId !== undefined) next.gatewayId = String(patch.gatewayId || '').trim().slice(0, 120);
 	if (patch.gatewaySkipCache !== undefined) next.gatewaySkipCache = patch.gatewaySkipCache === true;
 	if (patch.quotaEnforcement !== undefined) next.quotaEnforcement = patch.quotaEnforcement === 'strict' ? 'strict' : 'advisory';
+	if (patch.hideLowPerformance !== undefined) next.hideLowPerformance = patch.hideLowPerformance === true;
+	if (patch.hideOldModels !== undefined) next.hideOldModels = patch.hideOldModels === true;
 	if (patch.allowPublic !== undefined) next.allowPublic = patch.allowPublic === true;
 	if (patch.defaultMaxOutputTokens !== undefined) {
 		next.defaultMaxOutputTokens = Math.min(131_072, Math.max(1, Number(patch.defaultMaxOutputTokens) || 1024));

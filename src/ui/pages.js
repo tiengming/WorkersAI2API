@@ -485,7 +485,7 @@ function bindKeys(){
 }
 async function loadSettings(){
   try{const d=await api('/api/admin/settings');const s=d.settings;state.loaded.settings=true;
-    $('#gateway-id').value=s.gatewayId||'';$('#gateway-skip-cache').checked=!!s.gatewaySkipCache;$('#allow-public').checked=!!s.allowPublic;$('#daily-neurons').value=s.dailyNeurons||10000;$('#default-max').value=s.defaultMaxOutputTokens||1024;$('#quota-enforcement').value=s.quotaEnforcement||'advisory';
+    $('#gateway-id').value=s.gatewayId||'';$('#gateway-skip-cache').checked=!!s.gatewaySkipCache;$('#allow-public').checked=!!s.allowPublic;$('#daily-neurons').value=s.dailyNeurons||10000;$('#default-max').value=s.defaultMaxOutputTokens||1024;$('#quota-enforcement').value=s.quotaEnforcement||'advisory';$('#hide-low-performance').checked=!!s.hideLowPerformance;$('#hide-old-models').checked=!!s.hideOldModels;
     $('#aliases').value=JSON.stringify(s.aliases||{},null,2);$('#benchmarks').value=JSON.stringify(s.benchmarks||{},null,2);
   }catch(e){toast(e.message,false)}
 }
@@ -493,7 +493,7 @@ function bindSettings(){
   $('#settings-form').addEventListener('submit',async(e)=>{e.preventDefault();
     let aliases,benchmarks;try{aliases=JSON.parse($('#aliases').value||'{}');benchmarks=JSON.parse($('#benchmarks').value||'{}')}catch(err){setMsg($('#settings-msg'),T('admin.settings.invalidJson',{error:err.message}),false);return}
     const btn=e.target.querySelector('button[type=submit]');const old=btn.innerHTML;btn.disabled=true;btn.innerHTML='<span class="loading loading-spinner loading-xs"></span>'+esc(T('admin.settings.saving'));
-    try{await api('/api/admin/settings',{method:'PUT',body:JSON.stringify({gatewayId:$('#gateway-id').value,gatewaySkipCache:$('#gateway-skip-cache').checked,quotaEnforcement:$('#quota-enforcement').value,allowPublic:$('#allow-public').checked,dailyNeurons:Number($('#daily-neurons').value),defaultMaxOutputTokens:Number($('#default-max').value),aliases,benchmarks})});setMsg($('#settings-msg'),T('admin.settings.saved'),true);toast(T('admin.settings.saved'));state.loaded.overview=false;loadOverview()}catch(err){setMsg($('#settings-msg'),err.message,false)}finally{btn.disabled=false;btn.innerHTML=old}});
+    try{await api('/api/admin/settings',{method:'PUT',body:JSON.stringify({gatewayId:$('#gateway-id').value,gatewaySkipCache:$('#gateway-skip-cache').checked,quotaEnforcement:$('#quota-enforcement').value,hideLowPerformance:$('#hide-low-performance').checked,hideOldModels:$('#hide-old-models').checked,allowPublic:$('#allow-public').checked,dailyNeurons:Number($('#daily-neurons').value),defaultMaxOutputTokens:Number($('#default-max').value),aliases,benchmarks})});setMsg($('#settings-msg'),T('admin.settings.saved'),true);toast(T('admin.settings.saved'));state.loaded.overview=false;loadOverview()}catch(err){setMsg($('#settings-msg'),err.message,false)}finally{btn.disabled=false;btn.innerHTML=old}});
 }
 boot();
 `;
@@ -692,6 +692,14 @@ ${tabHeader(lang, 'admin.nav.settings', 'admin.settings.sub')}
 <label class="flex cursor-pointer items-center gap-3"><input id="gateway-skip-cache" type="checkbox" class="toggle toggle-primary toggle-sm"/><span class="text-sm">${t(lang, 'admin.settings.gatewaySkipCache')}</span></label>
 </div>
 <p class="text-xs leading-relaxed text-base-content/50">${t(lang, 'admin.settings.quotaModeHint')} ${t(lang, 'admin.settings.quotaHint')}</p>
+<div class="rounded-xl border border-base-300/70 bg-base-200/40 p-4">
+<div class="text-[11px] font-semibold uppercase tracking-wider text-base-content/55">${t(lang, 'admin.settings.catalogFilters')}</div>
+<div class="mt-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-8">
+<label class="flex cursor-pointer items-center gap-3"><input id="hide-low-performance" type="checkbox" class="toggle toggle-primary toggle-sm"/><span class="text-sm">${t(lang, 'admin.settings.hideLowPerformance')}</span></label>
+<label class="flex cursor-pointer items-center gap-3"><input id="hide-old-models" type="checkbox" class="toggle toggle-primary toggle-sm"/><span class="text-sm">${t(lang, 'admin.settings.hideOldModels')}</span></label>
+</div>
+<p class="mt-2 text-xs leading-relaxed text-base-content/50">${t(lang, 'admin.settings.catalogFiltersHint')}</p>
+</div>
 </div>
 </div>
 <div class="grid gap-4 lg:grid-cols-2">

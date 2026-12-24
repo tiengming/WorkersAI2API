@@ -133,7 +133,11 @@ var DEFAULT_SETTINGS = {
   /** Optional map of alias -> @cf model id. */
   aliases: {},
   /** Optional map of model id -> performance score (0-100), for operators with their own evals. */
-  benchmarks: {}
+  benchmarks: {},
+  /** Hide tier-D low-performance models from the catalog (off by default: show every available model). */
+  hideLowPerformance: false,
+  /** Hide models released more than two years ago (off by default). */
+  hideOldModels: false
 };
 var memory = { config: null, expires: 0 };
 function defaultConfig() {
@@ -187,6 +191,8 @@ function normalizeConfig(input) {
   settings.dailyNeurons = Math.max(0, Number(settings.dailyNeurons) || DEFAULT_SETTINGS.dailyNeurons);
   settings.defaultMaxOutputTokens = Math.max(1, Number(settings.defaultMaxOutputTokens) || 1024);
   settings.quotaEnforcement = settings.quotaEnforcement === "advisory" ? "advisory" : "strict";
+  settings.hideLowPerformance = settings.hideLowPerformance === true;
+  settings.hideOldModels = settings.hideOldModels === true;
   settings.gatewaySkipCache = settings.gatewaySkipCache === true;
   settings.allowPublic = settings.allowPublic === true;
   return { version: 2, accounts, apiKeys, settings };
@@ -7304,7 +7310,7 @@ var catalog_snapshot_default = {
 };
 
 // src/catalog/index.js
-var CATALOG_KEY = "catalog:cache:v4";
+var CATALOG_KEY = "catalog:cache:v5";
 var PRICING_KEY = "pricing:cache:v2";
 var CATALOG_TTL_MS = 15 * 60 * 1e3;
 var PRICING_TTL_MS = 6 * 60 * 60 * 1e3;
@@ -7532,15 +7538,21 @@ async function buildCatalog(env) {
   }
   const rankedAll = rankModels([...byId.values()], settings.benchmarks || {});
   const twoYearsAgo = Date.now() - 2 * 365.25 * 24 * 60 * 60 * 1e3;
+  const lowPerformance = (model) => model?.performance?.tier === "D";
+  const isOld = (model) => {
+    const created = model?.created_at ? Date.parse(model.created_at) : null;
+    return Number.isFinite(created) && created < twoYearsAgo;
+  };
+  const hideLowPerformance = settings.hideLowPerformance === true;
+  const hideOldModels = settings.hideOldModels === true;
   let hiddenLowPerformance = 0;
   let hiddenOld = 0;
   const ranked = rankedAll.filter((model) => {
-    if (model?.performance?.tier === "D") {
+    if (hideLowPerformance && lowPerformance(model)) {
       hiddenLowPerformance += 1;
       return false;
     }
-    const created = model?.created_at ? Date.parse(model.created_at) : null;
-    if (Number.isFinite(created) && created < twoYearsAgo) {
+    if (hideOldModels && isOld(model)) {
       hiddenOld += 1;
       return false;
     }
@@ -7562,6 +7574,8 @@ async function buildCatalog(env) {
       total_models: ranked.length,
       available_models: rankedAll.length,
       available_free_models: rankedAll.filter((model) => model.free).length,
+      low_performance_models: rankedAll.filter(lowPerformance).length,
+      old_models: rankedAll.filter(isOld).length,
       hidden_low_performance: hiddenLowPerformance,
       hidden_old: hiddenOld,
       free_models: ranked.filter((model) => model.free).length,
@@ -8178,6 +8192,8 @@ function sanitizeSettings(settings, env, patch = {}) {
   if (patch.gatewayId !== void 0) next.gatewayId = String(patch.gatewayId || "").trim().slice(0, 120);
   if (patch.gatewaySkipCache !== void 0) next.gatewaySkipCache = patch.gatewaySkipCache === true;
   if (patch.quotaEnforcement !== void 0) next.quotaEnforcement = patch.quotaEnforcement === "strict" ? "strict" : "advisory";
+  if (patch.hideLowPerformance !== void 0) next.hideLowPerformance = patch.hideLowPerformance === true;
+  if (patch.hideOldModels !== void 0) next.hideOldModels = patch.hideOldModels === true;
   if (patch.allowPublic !== void 0) next.allowPublic = patch.allowPublic === true;
   if (patch.defaultMaxOutputTokens !== void 0) {
     next.defaultMaxOutputTokens = Math.min(131072, Math.max(1, Number(patch.defaultMaxOutputTokens) || 1024));
@@ -9917,6 +9933,10 @@ var DICT = {
   "admin.settings.quotaMode.advisory": { zh: "\u5EFA\u8BAE\uFF1A\u6B63\u5E38\u4F7F\u7528\uFF0C\u7528\u5149\u5373\u505C", en: "Advisory: use normally until Cloudflare stops" },
   "admin.settings.quotaModeHint": { zh: "\u5EFA\u8BAE\u6A21\u5F0F\u8BA9 Cloudflare \u6210\u4E3A\u6700\u7EC8\u88C1\u51B3\uFF0C\u6700\u5927\u5316\u6B63\u5E38\u4F7F\u7528\uFF1B\u4E25\u683C\u6A21\u5F0F\u4F1A\u5728\u672C\u5730\u63D0\u524D\u62E6\u622A\u8D85\u989D\u8BF7\u6C42\u3002", en: "Advisory lets Cloudflare be the final authority and maximizes normal use; strict pre-blocks over-budget requests locally." },
   "admin.settings.gatewaySkipCache": { zh: "\u8DF3\u8FC7 AI Gateway \u7F13\u5B58", en: "Skip AI Gateway cache" },
+  "admin.settings.catalogFilters": { zh: "\u76EE\u5F55\u8FC7\u6EE4\uFF08\u53EF\u9009\uFF09", en: "Catalog filters (optional)" },
+  "admin.settings.hideLowPerformance": { zh: "\u9690\u85CF\u4F4E\u6027\u80FD\u6A21\u578B\uFF08D \u7EA7\uFF09", en: "Hide low-performance models (tier D)" },
+  "admin.settings.hideOldModels": { zh: "\u9690\u85CF\u4E24\u5E74\u524D\u53D1\u5E03\u7684\u65E7\u6A21\u578B", en: "Hide models older than 2 years" },
+  "admin.settings.catalogFiltersHint": { zh: "\u9ED8\u8BA4\u663E\u793A\u5168\u90E8\u53EF\u7528\u6A21\u578B\uFF1B\u5F00\u542F\u540E\u4F1A\u9690\u85CF\u5BF9\u5E94\u6A21\u578B\uFF0C\u5E76\u5728\u9996\u9875\u4E0E\u540E\u53F0\u663E\u793A\u9690\u85CF\u6570\u91CF\u3002", en: "All available models are shown by default; enable these to hide matching models and report how many were hidden." },
   "admin.overview.history": { zh: "\u8FD1 7 \u5929\u7528\u91CF", en: "7-day usage" },
   "admin.overview.historyEmpty": { zh: "\u6682\u65E0\u5386\u53F2\u7528\u91CF", en: "No usage history yet" },
   "admin.overview.quotaPct": { zh: "\u4ECA\u65E5\u989D\u5EA6\u4F7F\u7528\u7387", en: "Today's quota usage" },
@@ -10436,7 +10456,7 @@ function bindKeys(){
 }
 async function loadSettings(){
   try{const d=await api('/api/admin/settings');const s=d.settings;state.loaded.settings=true;
-    $('#gateway-id').value=s.gatewayId||'';$('#gateway-skip-cache').checked=!!s.gatewaySkipCache;$('#allow-public').checked=!!s.allowPublic;$('#daily-neurons').value=s.dailyNeurons||10000;$('#default-max').value=s.defaultMaxOutputTokens||1024;$('#quota-enforcement').value=s.quotaEnforcement||'advisory';
+    $('#gateway-id').value=s.gatewayId||'';$('#gateway-skip-cache').checked=!!s.gatewaySkipCache;$('#allow-public').checked=!!s.allowPublic;$('#daily-neurons').value=s.dailyNeurons||10000;$('#default-max').value=s.defaultMaxOutputTokens||1024;$('#quota-enforcement').value=s.quotaEnforcement||'advisory';$('#hide-low-performance').checked=!!s.hideLowPerformance;$('#hide-old-models').checked=!!s.hideOldModels;
     $('#aliases').value=JSON.stringify(s.aliases||{},null,2);$('#benchmarks').value=JSON.stringify(s.benchmarks||{},null,2);
   }catch(e){toast(e.message,false)}
 }
@@ -10444,7 +10464,7 @@ function bindSettings(){
   $('#settings-form').addEventListener('submit',async(e)=>{e.preventDefault();
     let aliases,benchmarks;try{aliases=JSON.parse($('#aliases').value||'{}');benchmarks=JSON.parse($('#benchmarks').value||'{}')}catch(err){setMsg($('#settings-msg'),T('admin.settings.invalidJson',{error:err.message}),false);return}
     const btn=e.target.querySelector('button[type=submit]');const old=btn.innerHTML;btn.disabled=true;btn.innerHTML='<span class="loading loading-spinner loading-xs"></span>'+esc(T('admin.settings.saving'));
-    try{await api('/api/admin/settings',{method:'PUT',body:JSON.stringify({gatewayId:$('#gateway-id').value,gatewaySkipCache:$('#gateway-skip-cache').checked,quotaEnforcement:$('#quota-enforcement').value,allowPublic:$('#allow-public').checked,dailyNeurons:Number($('#daily-neurons').value),defaultMaxOutputTokens:Number($('#default-max').value),aliases,benchmarks})});setMsg($('#settings-msg'),T('admin.settings.saved'),true);toast(T('admin.settings.saved'));state.loaded.overview=false;loadOverview()}catch(err){setMsg($('#settings-msg'),err.message,false)}finally{btn.disabled=false;btn.innerHTML=old}});
+    try{await api('/api/admin/settings',{method:'PUT',body:JSON.stringify({gatewayId:$('#gateway-id').value,gatewaySkipCache:$('#gateway-skip-cache').checked,quotaEnforcement:$('#quota-enforcement').value,hideLowPerformance:$('#hide-low-performance').checked,hideOldModels:$('#hide-old-models').checked,allowPublic:$('#allow-public').checked,dailyNeurons:Number($('#daily-neurons').value),defaultMaxOutputTokens:Number($('#default-max').value),aliases,benchmarks})});setMsg($('#settings-msg'),T('admin.settings.saved'),true);toast(T('admin.settings.saved'));state.loaded.overview=false;loadOverview()}catch(err){setMsg($('#settings-msg'),err.message,false)}finally{btn.disabled=false;btn.innerHTML=old}});
 }
 boot();
 `;
@@ -10640,6 +10660,14 @@ ${tabHeader(lang, "admin.nav.settings", "admin.settings.sub")}
 <label class="flex cursor-pointer items-center gap-3"><input id="gateway-skip-cache" type="checkbox" class="toggle toggle-primary toggle-sm"/><span class="text-sm">${t(lang, "admin.settings.gatewaySkipCache")}</span></label>
 </div>
 <p class="text-xs leading-relaxed text-base-content/50">${t(lang, "admin.settings.quotaModeHint")} ${t(lang, "admin.settings.quotaHint")}</p>
+<div class="rounded-xl border border-base-300/70 bg-base-200/40 p-4">
+<div class="text-[11px] font-semibold uppercase tracking-wider text-base-content/55">${t(lang, "admin.settings.catalogFilters")}</div>
+<div class="mt-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-8">
+<label class="flex cursor-pointer items-center gap-3"><input id="hide-low-performance" type="checkbox" class="toggle toggle-primary toggle-sm"/><span class="text-sm">${t(lang, "admin.settings.hideLowPerformance")}</span></label>
+<label class="flex cursor-pointer items-center gap-3"><input id="hide-old-models" type="checkbox" class="toggle toggle-primary toggle-sm"/><span class="text-sm">${t(lang, "admin.settings.hideOldModels")}</span></label>
+</div>
+<p class="mt-2 text-xs leading-relaxed text-base-content/50">${t(lang, "admin.settings.catalogFiltersHint")}</p>
+</div>
 </div>
 </div>
 <div class="grid gap-4 lg:grid-cols-2">

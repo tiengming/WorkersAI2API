@@ -4,7 +4,7 @@ import { normalizeModel } from './normalize.js';
 import { rankModels, shortModelId } from './ranking.js';
 import snapshot from '../data/catalog-snapshot.js';
 
-const CATALOG_KEY = 'catalog:cache:v4';
+const CATALOG_KEY = 'catalog:cache:v5';
 const PRICING_KEY = 'pricing:cache:v2';
 const CATALOG_TTL_MS = 15 * 60 * 1000;
 const PRICING_TTL_MS = 6 * 60 * 60 * 1000;
@@ -286,18 +286,24 @@ async function buildCatalog(env) {
 
 	const rankedAll = rankModels([...byId.values()], settings.benchmarks || {});
 	const twoYearsAgo = Date.now() - (2 * 365.25 * 24 * 60 * 60 * 1000);
+	const lowPerformance = (model) => model?.performance?.tier === 'D';
+	const isOld = (model) => {
+		const created = model?.created_at ? Date.parse(model.created_at) : null;
+		return Number.isFinite(created) && created < twoYearsAgo;
+	};
+	// The full catalog is shown by default. Operators can opt into hiding
+	// low-performance (tier D) models and/or models older than two years from
+	// the admin settings; the landing page then reports how many were hidden.
+	const hideLowPerformance = settings.hideLowPerformance === true;
+	const hideOldModels = settings.hideOldModels === true;
 	let hiddenLowPerformance = 0;
 	let hiddenOld = 0;
 	const ranked = rankedAll.filter((model) => {
-		// Drop low-performance models (tier D) from the public catalog.
-		if (model?.performance?.tier === 'D') {
+		if (hideLowPerformance && lowPerformance(model)) {
 			hiddenLowPerformance += 1;
 			return false;
 		}
-		// Keep only models released/updated within the last two years when a
-		// creation date is available; undated models stay eligible.
-		const created = model?.created_at ? Date.parse(model.created_at) : null;
-		if (Number.isFinite(created) && created < twoYearsAgo) {
+		if (hideOldModels && isOld(model)) {
 			hiddenOld += 1;
 			return false;
 		}
@@ -319,6 +325,8 @@ async function buildCatalog(env) {
 			total_models: ranked.length,
 			available_models: rankedAll.length,
 			available_free_models: rankedAll.filter((model) => model.free).length,
+			low_performance_models: rankedAll.filter(lowPerformance).length,
+			old_models: rankedAll.filter(isOld).length,
 			hidden_low_performance: hiddenLowPerformance,
 			hidden_old: hiddenOld,
 			free_models: ranked.filter((model) => model.free).length,
