@@ -13,6 +13,8 @@ export const DEFAULT_SETTINGS = {
 	dailyNeurons: 10000,
 	/** Default max output tokens used for quota reservation when a client omits max_tokens. */
 	defaultMaxOutputTokens: 1024,
+	/** Quota enforcement: 'strict' reserves before calling upstream; 'advisory' lets Cloudflare enforce the real limit. */
+	quotaEnforcement: 'advisory',
 	/** Optional map of alias -> @cf model id. */
 	aliases: {},
 	/** Optional map of model id -> performance score (0-100), for operators with their own evals. */
@@ -80,6 +82,7 @@ function normalizeConfig(input) {
 
 	settings.dailyNeurons = Math.max(0, Number(settings.dailyNeurons) || DEFAULT_SETTINGS.dailyNeurons);
 	settings.defaultMaxOutputTokens = Math.max(1, Number(settings.defaultMaxOutputTokens) || 1024);
+	settings.quotaEnforcement = settings.quotaEnforcement === 'advisory' ? 'advisory' : 'strict';
 	settings.gatewaySkipCache = settings.gatewaySkipCache === true;
 	settings.allowPublic = settings.allowPublic === true;
 

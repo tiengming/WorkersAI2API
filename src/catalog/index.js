@@ -253,7 +253,17 @@ async function buildCatalog(env) {
 		});
 	}
 
-	const ranked = rankModels([...byId.values()], settings.benchmarks || {});
+	const rankedAll = rankModels([...byId.values()], settings.benchmarks || {});
+	const twoYearsAgo = Date.now() - (2 * 365.25 * 24 * 60 * 60 * 1000);
+	const ranked = rankedAll.filter((model) => {
+		// Drop low-performance models (tier D) from the public catalog.
+		if (model?.performance?.tier === 'D') return false;
+		// Keep only models released/updated within the last two years when a
+		// creation date is available; undated models stay eligible.
+		const created = model?.created_at ? Date.parse(model.created_at) : null;
+		if (Number.isFinite(created) && created < twoYearsAgo) return false;
+		return true;
+	});
 	const now = Date.now();
 	const authors = tally(ranked, 'author');
 	const tasks = tally(ranked, 'task');

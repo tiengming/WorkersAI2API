@@ -1,5 +1,5 @@
 /**
- * Small, dependency-free helpers shared by the Worker.
+ * Small helpers shared by the Worker.
  */
 
 export const VERSION = '2.0.0';
@@ -125,7 +125,7 @@ export async function readJson(request) {
 
 /**
  * Rough token estimate. Workers AI does not expose a tokenizer endpoint, so we
- * deliberately over-estimate: 3.6 chars/token for text plus 850 tokens/image.
+ * deliberately over-estimate: 4.0 chars/token for text plus 768 tokens/image.
  * Over-estimating is safe for quota reservations (it can only make us stricter).
  */
 export function estimateTokens(value) {
@@ -158,7 +158,7 @@ export function estimateTokens(value) {
 	};
 
 	walk(value);
-	return Math.ceil(chars / 3.6) + images * 850;
+	return Math.ceil(chars / 4.0) + images * 768;
 }
 
 export function truncate(value, length = 400) {

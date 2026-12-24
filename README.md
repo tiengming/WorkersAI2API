@@ -127,17 +127,18 @@ curl https://<worker>.workers.dev/v1/chat/completions \
   -H "Authorization: Bearer $KEY" \
   -H "Content-Type: application/json" \
   -d '{
-    "model": "@cf/openai/gpt-oss-20b",
+    "model": "auto",
     "messages": [{"role": "user", "content": "用一句话解释 neuron 计费。"}],
     "stream": true
   }'
 ```
 
-模型名支持三种写法：
+模型名支持四种写法：
 
 1. 完整 ID：`@cf/openai/gpt-oss-20b`；
 2. 唯一短名：`gpt-oss-20b`；
-3. 管理面板里配置的别名，例如 `{"fast": "@cf/openai/gpt-oss-20b"}`。
+3. 管理面板里配置的别名，例如 `{"fast": "@cf/openai/gpt-oss-20b"}`；
+4. 自动选择：`auto` / `best` / `cheapest` / `long-context` / `newest`，按任务在免费模型中自动挑选。
 
 响应头会带上 `x-workers-ai-model`、`x-workers-ai-account`、`x-quota-remaining`、`x-quota-limit`。
 

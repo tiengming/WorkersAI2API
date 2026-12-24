@@ -1,5 +1,5 @@
 import { getActiveAccounts, getSettings } from '../config.js';
-import { estimateNeuronsForTask, reserveQuota, settleQuota, exhaustQuota, actualChatNeurons, estimateTokensFromText } from '../quota.js';
+import { estimateNeuronsForTask, reserveQuota, settleQuota, exhaustQuota, actualChatNeurons, estimateTokensFromText, quotaStatus } from '../quota.js';
 import { json, openAIError, estimateTokens, utcDay } from '../utils.js';
 
 export class InferenceError extends Error {
@@ -97,20 +97,33 @@ export async function runInference(request, env, ctx, {
 	contentType = 'application/json',
 }) {
 	const settings = await getSettings(env);
-	const accounts = shuffle(await getActiveAccounts(env));
-	if (accounts.length === 0) {
+	const limit = Number(settings.dailyNeurons) || 10_000;
+	const activeAccounts = await getActiveAccounts(env);
+	if (activeAccounts.length === 0) {
 		throw new InferenceError('No active Cloudflare account configured. Add one in the admin panel.', {
 			status: 503,
 			code: 'no_accounts',
 		});
 	}
 
-	const limit = Number(settings.dailyNeurons) || 10_000;
+	// Prefer accounts with the most remaining free quota so the whole pool is
+	// used before any single account is exhausted. Shuffle first for a stable
+	// tie-break that avoids hammering one account when quotas are equal.
+	const shuffled = shuffle(activeAccounts);
+	const withRemaining = await Promise.all(shuffled.map(async (account) => {
+		const status = await quotaStatus(env, account.id, limit);
+		return { account, remaining: status?.ok ? Number(status.remaining || 0) : 0 };
+	}));
+	const accounts = withRemaining
+		.sort((a, b) => b.remaining - a.remaining)
+		.map((item) => item.account);
+
 	const estimate = estimateNeuronsForTask(model, task, body, settings);
 	const promptTokens = estimateTokens(body?.messages || body?.input || body?.prompt || '');
 	const path = upstreamPath(task, model, endpoint);
 
-	if (estimate > limit) {
+	const advisory = settings.quotaEnforcement === 'advisory';
+	if (!advisory && estimate > limit) {
 		throw new InferenceError(
 			`This request needs an estimated ${estimate.toLocaleString()} neurons, which is more than the entire daily free allowance (${limit.toLocaleString()}). Reduce the prompt or max_tokens.`,
 			{ status: 429, code: 'insufficient_quota', extra: { estimated_neurons: estimate, daily_limit: limit } },
@@ -121,7 +134,14 @@ export async function runInference(request, env, ctx, {
 	let lastError = null;
 
 	for (const account of accounts) {
-		const reservation = await reserveQuota(env, account.id, estimate, limit);
+		let reservation;
+		if (advisory) {
+			const status = await quotaStatus(env, account.id, limit);
+			const remaining = status?.ok ? Number(status.remaining || 0) : limit;
+			reservation = { ok: remaining > 0, remaining, used: status?.used, limit };
+		} else {
+			reservation = await reserveQuota(env, account.id, estimate, limit);
+		}
 		if (!reservation.ok) {
 			exhausted.push({
 				account: account.name,
@@ -137,7 +157,8 @@ export async function runInference(request, env, ctx, {
 			if (settled) return null;
 			settled = true;
 			const value = Math.max(0, Math.ceil(Number(actual) || 0));
-			const status = await settleQuota(env, account.id, estimate, value, limit);
+			const reservedForSettle = advisory ? 0 : estimate;
+			const status = await settleQuota(env, account.id, reservedForSettle, value, limit);
 			if (usage) {
 				status.usage = usage;
 			}
@@ -181,6 +202,7 @@ export async function runInference(request, env, ctx, {
 				model,
 				estimate,
 				limit,
+				remaining: reservation.remaining,
 				promptTokens,
 				settle,
 			};
@@ -232,6 +254,7 @@ export function inferenceHeaders(result, extra = {}) {
 	headers.set('x-workers-ai-model', result.model.id);
 	headers.set('x-workers-ai-account', result.account.name);
 	headers.set('x-quota-limit', String(result.limit));
+	if (result.remaining != null) headers.set('x-quota-remaining', String(result.remaining));
 	return headers;
 }
 

@@ -239,6 +239,12 @@ function inferCapabilities(raw, props, modalities, task, description) {
 		vision: input.includes('image') || input.includes('video'),
 		audio_input: input.includes('audio'),
 		audio_output: output.includes('audio'),
+		voice: input.includes('audio') || output.includes('audio'),
+		decision: task === 'text-classification' || task === 'image-classification',
+		embedding: task === 'text-embeddings',
+		image_generation: task === 'text-to-image',
+		transcription: task === 'automatic-speech-recognition',
+		speech_synthesis: task === 'text-to-speech',
 		streaming: props.streaming === undefined ? task.includes('text') : truthy(props.streaming),
 		multilingual: /\bmultilingual\b|\b100\+ languages\b/.test(text),
 	};

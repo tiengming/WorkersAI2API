@@ -109,7 +109,7 @@ function estimateTokens(value) {
     }
   };
   walk(value);
-  return Math.ceil(chars / 3.6) + images * 850;
+  return Math.ceil(chars / 4) + images * 768;
 }
 function isPlainObject(value) {
   return !!value && typeof value === "object" && !Array.isArray(value);
@@ -128,6 +128,8 @@ var DEFAULT_SETTINGS = {
   dailyNeurons: 1e4,
   /** Default max output tokens used for quota reservation when a client omits max_tokens. */
   defaultMaxOutputTokens: 1024,
+  /** Quota enforcement: 'strict' reserves before calling upstream; 'advisory' lets Cloudflare enforce the real limit. */
+  quotaEnforcement: "advisory",
   /** Optional map of alias -> @cf model id. */
   aliases: {},
   /** Optional map of model id -> performance score (0-100), for operators with their own evals. */
@@ -184,6 +186,7 @@ function normalizeConfig(input) {
   };
   settings.dailyNeurons = Math.max(0, Number(settings.dailyNeurons) || DEFAULT_SETTINGS.dailyNeurons);
   settings.defaultMaxOutputTokens = Math.max(1, Number(settings.defaultMaxOutputTokens) || 1024);
+  settings.quotaEnforcement = settings.quotaEnforcement === "advisory" ? "advisory" : "strict";
   settings.gatewaySkipCache = settings.gatewaySkipCache === true;
   settings.allowPublic = settings.allowPublic === true;
   return { version: 2, accounts, apiKeys, settings };
@@ -704,6 +707,12 @@ function inferCapabilities(raw, props, modalities, task, description) {
     vision: input.includes("image") || input.includes("video"),
     audio_input: input.includes("audio"),
     audio_output: output.includes("audio"),
+    voice: input.includes("audio") || output.includes("audio"),
+    decision: task === "text-classification" || task === "image-classification",
+    embedding: task === "text-embeddings",
+    image_generation: task === "text-to-image",
+    transcription: task === "automatic-speech-recognition",
+    speech_synthesis: task === "text-to-speech",
     streaming: props.streaming === void 0 ? task.includes("text") : truthy(props.streaming),
     multilingual: /\bmultilingual\b|\b100\+ languages\b/.test(text)
   };
@@ -8482,7 +8491,14 @@ async function buildCatalog(env) {
       free: false
     });
   }
-  const ranked = rankModels([...byId.values()], settings.benchmarks || {});
+  const rankedAll = rankModels([...byId.values()], settings.benchmarks || {});
+  const twoYearsAgo = Date.now() - 2 * 365.25 * 24 * 60 * 60 * 1e3;
+  const ranked = rankedAll.filter((model) => {
+    if (model?.performance?.tier === "D") return false;
+    const created = model?.created_at ? Date.parse(model.created_at) : null;
+    if (Number.isFinite(created) && created < twoYearsAgo) return false;
+    return true;
+  });
   const now = Date.now();
   const authors = tally(ranked, "author");
   const tasks = tally(ranked, "task");
@@ -8607,8 +8623,33 @@ function publicModel(model) {
 async function loadCatalog(env, ctx, { force = false } = {}) {
   return getCatalog(env, ctx, { force });
 }
+var AUTO_MODEL_ALIASES = /* @__PURE__ */ new Set(["auto", "best", "default", "recommended"]);
+var CHEAP_MODEL_ALIASES = /* @__PURE__ */ new Set(["cheapest", "cheap", "economy", "budget"]);
+var LONG_CONTEXT_ALIASES = /* @__PURE__ */ new Set(["long-context", "largest-context", "max-context"]);
+var NEWEST_MODEL_ALIASES = /* @__PURE__ */ new Set(["newest", "latest", "recent"]);
+function pickAutoModel(catalog, requested, task) {
+  const candidates = catalog.models.filter((item) => item.free && (!task || item.task === task));
+  if (candidates.length === 0) return null;
+  const key = String(requested || "").toLowerCase();
+  if (AUTO_MODEL_ALIASES.has(key)) {
+    return [...candidates].sort((a, b) => (b.performance?.score || 0) - (a.performance?.score || 0))[0];
+  }
+  if (CHEAP_MODEL_ALIASES.has(key)) {
+    const priceOf = (item) => Number(item.pricing?.tokens?.output_usd_per_million ?? item.pricing?.items?.[0]?.usd ?? Infinity);
+    return [...candidates].sort((a, b) => priceOf(a) - priceOf(b))[0];
+  }
+  if (LONG_CONTEXT_ALIASES.has(key)) {
+    return [...candidates].sort((a, b) => (b.context_window || 0) - (a.context_window || 0))[0];
+  }
+  if (NEWEST_MODEL_ALIASES.has(key)) {
+    return [...candidates].sort((a, b) => (Date.parse(b.created_at || 0) || 0) - (Date.parse(a.created_at || 0) || 0))[0];
+  }
+  return null;
+}
 function resolveModel(catalog, requested, settings, { task = null, freeOnly = true } = {}) {
-  const model = findModel(catalog, requested, settings?.aliases || {});
+  const hasAlias = Boolean(settings?.aliases && (settings.aliases[requested] || settings.aliases[String(requested).toLowerCase()]));
+  const auto = hasAlias ? null : pickAutoModel(catalog, requested, task);
+  const model = auto || findModel(catalog, requested, settings?.aliases || {});
   if (!model) {
     const needle = String(requested || "").toLowerCase();
     const suggestions = catalog.models.filter((item) => item.free && (!task || item.task === task)).filter((item) => !needle || item.id.toLowerCase().includes(needle.slice(0, 3))).slice(0, 5).map((item) => item.id);
@@ -8771,7 +8812,7 @@ function actualChatNeurons(model, usage) {
 }
 function estimateTokensFromText(text) {
   if (!text) return 0;
-  return Math.ceil(String(text).length / 3.6);
+  return Math.ceil(String(text).length / 4);
 }
 function quotaStub(env, accountId, day) {
   if (!env.QUOTA) return null;
@@ -9426,18 +9467,25 @@ async function runInference(request, env, ctx, {
   contentType = "application/json"
 }) {
   const settings = await getSettings(env);
-  const accounts = shuffle2(await getActiveAccounts(env));
-  if (accounts.length === 0) {
+  const limit = Number(settings.dailyNeurons) || 1e4;
+  const activeAccounts = await getActiveAccounts(env);
+  if (activeAccounts.length === 0) {
     throw new InferenceError("No active Cloudflare account configured. Add one in the admin panel.", {
       status: 503,
       code: "no_accounts"
     });
   }
-  const limit = Number(settings.dailyNeurons) || 1e4;
+  const shuffled = shuffle2(activeAccounts);
+  const withRemaining = await Promise.all(shuffled.map(async (account) => {
+    const status = await quotaStatus(env, account.id, limit);
+    return { account, remaining: status?.ok ? Number(status.remaining || 0) : 0 };
+  }));
+  const accounts = withRemaining.sort((a, b) => b.remaining - a.remaining).map((item) => item.account);
   const estimate = estimateNeuronsForTask(model, task, body, settings);
   const promptTokens = estimateTokens(body?.messages || body?.input || body?.prompt || "");
   const path = upstreamPath(task, model, endpoint);
-  if (estimate > limit) {
+  const advisory = settings.quotaEnforcement === "advisory";
+  if (!advisory && estimate > limit) {
     throw new InferenceError(
       `This request needs an estimated ${estimate.toLocaleString()} neurons, which is more than the entire daily free allowance (${limit.toLocaleString()}). Reduce the prompt or max_tokens.`,
       { status: 429, code: "insufficient_quota", extra: { estimated_neurons: estimate, daily_limit: limit } }
@@ -9446,7 +9494,14 @@ async function runInference(request, env, ctx, {
   const exhausted = [];
   let lastError = null;
   for (const account of accounts) {
-    const reservation = await reserveQuota(env, account.id, estimate, limit);
+    let reservation;
+    if (advisory) {
+      const status = await quotaStatus(env, account.id, limit);
+      const remaining = status?.ok ? Number(status.remaining || 0) : limit;
+      reservation = { ok: remaining > 0, remaining, used: status?.used, limit };
+    } else {
+      reservation = await reserveQuota(env, account.id, estimate, limit);
+    }
     if (!reservation.ok) {
       exhausted.push({
         account: account.name,
@@ -9461,7 +9516,8 @@ async function runInference(request, env, ctx, {
       if (settled) return null;
       settled = true;
       const value = Math.max(0, Math.ceil(Number(actual) || 0));
-      const status = await settleQuota(env, account.id, estimate, value, limit);
+      const reservedForSettle = advisory ? 0 : estimate;
+      const status = await settleQuota(env, account.id, reservedForSettle, value, limit);
       if (usage) {
         status.usage = usage;
       }
@@ -9502,6 +9558,7 @@ async function runInference(request, env, ctx, {
         model,
         estimate,
         limit,
+        remaining: reservation.remaining,
         promptTokens,
         settle
       };
@@ -9541,6 +9598,7 @@ function inferenceHeaders(result, extra = {}) {
   headers.set("x-workers-ai-model", result.model.id);
   headers.set("x-workers-ai-account", result.account.name);
   headers.set("x-quota-limit", String(result.limit));
+  if (result.remaining != null) headers.set("x-quota-remaining", String(result.remaining));
   return headers;
 }
 function instrumentStream(result, { requestedModel, extraHeaders = {} } = {}) {
@@ -10759,6 +10817,7 @@ function shell({ title, description = "", body, script = "", authenticated = nul
   const authScript = authenticated === null ? "" : `window.__AUTHENTICATED__=${authenticated ? "true" : "false"};`;
   return `<!doctype html><html lang="${lang === "zh" ? "zh-CN" : "en"}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${escapeAttr(title)}</title><meta name="description" content="${escapeAttr(description)}">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css">
 <style>${BASE_CSS}</style></head><body>${body}
 <script>window.__LANG__=${JSON.stringify(lang)};window.__I18N__=${dictionary};${authScript}</script>
 <script>${CLIENT_HELPERS}${script}</script></body></html>`;
@@ -11518,7 +11577,7 @@ var QuotaGuard = class {
 var HTML_HEADERS = {
   "Content-Type": "text/html; charset=utf-8",
   "Cache-Control": "no-store",
-  "Content-Security-Policy": "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; img-src 'self' data: https:; connect-src 'self'; base-uri 'none'; form-action 'self'",
+  "Content-Security-Policy": "default-src 'self'; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; img-src 'self' data: https:; connect-src 'self'; base-uri 'none'; form-action 'self'",
   "X-Content-Type-Options": "nosniff",
   "Referrer-Policy": "strict-origin-when-cross-origin"
 };

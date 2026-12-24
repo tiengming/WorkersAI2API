@@ -6,8 +6,35 @@ export async function loadCatalog(env, ctx, { force = false } = {}) {
 	return getCatalog(env, ctx, { force });
 }
 
+const AUTO_MODEL_ALIASES = new Set(['auto', 'best', 'default', 'recommended']);
+const CHEAP_MODEL_ALIASES = new Set(['cheapest', 'cheap', 'economy', 'budget']);
+const LONG_CONTEXT_ALIASES = new Set(['long-context', 'largest-context', 'max-context']);
+const NEWEST_MODEL_ALIASES = new Set(['newest', 'latest', 'recent']);
+
+function pickAutoModel(catalog, requested, task) {
+	const candidates = catalog.models.filter((item) => item.free && (!task || item.task === task));
+	if (candidates.length === 0) return null;
+	const key = String(requested || '').toLowerCase();
+	if (AUTO_MODEL_ALIASES.has(key)) {
+		return [...candidates].sort((a, b) => (b.performance?.score || 0) - (a.performance?.score || 0))[0];
+	}
+	if (CHEAP_MODEL_ALIASES.has(key)) {
+		const priceOf = (item) => Number(item.pricing?.tokens?.output_usd_per_million ?? item.pricing?.items?.[0]?.usd ?? Infinity);
+		return [...candidates].sort((a, b) => priceOf(a) - priceOf(b))[0];
+	}
+	if (LONG_CONTEXT_ALIASES.has(key)) {
+		return [...candidates].sort((a, b) => (b.context_window || 0) - (a.context_window || 0))[0];
+	}
+	if (NEWEST_MODEL_ALIASES.has(key)) {
+		return [...candidates].sort((a, b) => (Date.parse(b.created_at || 0) || 0) - (Date.parse(a.created_at || 0) || 0))[0];
+	}
+	return null;
+}
+
 export function resolveModel(catalog, requested, settings, { task = null, freeOnly = true } = {}) {
-	const model = findModel(catalog, requested, settings?.aliases || {});
+	const hasAlias = Boolean(settings?.aliases && (settings.aliases[requested] || settings.aliases[String(requested).toLowerCase()]));
+	const auto = hasAlias ? null : pickAutoModel(catalog, requested, task);
+	const model = auto || findModel(catalog, requested, settings?.aliases || {});
 	if (!model) {
 		const needle = String(requested || '').toLowerCase();
 		const suggestions = catalog.models

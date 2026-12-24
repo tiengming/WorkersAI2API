@@ -364,6 +364,14 @@ describe('POST /v1/chat/completions', () => {
 		expect(sent.model).toBe('@cf/test/chat-7b');
 	});
 
+	it('selects a free model automatically when model is "auto"', async () => {
+		const fetchMock = mockFetch(async () => upstreamJson(upstreamChat()));
+		const response = await post('/v1/chat/completions', chatBody('auto'));
+		expect(response.status).toBe(200);
+		const sent = JSON.parse(fetchMock.mock.calls[0][1].body);
+		expect(sent.model).toMatch(/^@cf\//);
+	});
+
 	it('rejects paid-only models before calling upstream', async () => {
 		const fetchMock = mockFetch(async () => upstreamJson(upstreamChat()));
 		const response = await post('/v1/chat/completions', chatBody('@cf/test/chat-paid'));
@@ -407,7 +415,7 @@ describe('POST /v1/chat/completions', () => {
 	});
 
 	it('fails closed when the estimated request exceeds the daily allowance', async () => {
-		await seedConfig({ settings: { dailyNeurons: 10 } });
+		await seedConfig({ settings: { dailyNeurons: 10, quotaEnforcement: 'strict' } });
 		const fetchMock = mockFetch(async () => upstreamJson(upstreamChat()));
 		const response = await post('/v1/chat/completions', chatBody(BASE_MODEL.id, {
 			max_tokens: 32_000,
