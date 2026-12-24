@@ -9056,6 +9056,14 @@ async function getUsageSummary(env, ctx, { force = false } = {}) {
       models.set(item.model, existing);
     }
   }
+  const historyMap = {};
+  for (const account of accounts) {
+    const detail = cloud?.accounts?.[account.id];
+    for (const item of detail?.history || []) {
+      historyMap[item.date] = (historyMap[item.date] || 0) + (Number(item.neurons) || 0);
+    }
+  }
+  const history = Object.keys(historyMap).sort().map((date) => ({ date, neurons: historyMap[date] }));
   const used = local.reduce((sum, item) => sum + item.used, 0);
   const reserved = local.reduce((sum, item) => sum + item.reserved, 0);
   const totalLimit = accounts.length * limit;
@@ -9068,6 +9076,7 @@ async function getUsageSummary(env, ctx, { force = false } = {}) {
     usagePercentage: totalLimit > 0 ? Math.round(used / totalLimit * 1e4) / 100 : 0,
     remainingNeurons: Math.max(0, totalLimit - used - reserved),
     modelsToday: [...models.values()].sort((a, b) => b.neurons - a.neurons),
+    history,
     accounts: local,
     quotaBackend: env.QUOTA ? "durable-object" : "kv",
     cloudUsageError: cloud ? void 0 : "Cloud analytics unavailable; using local accounting.",
@@ -9110,6 +9119,7 @@ function sanitizeSettings(settings, env, patch = {}) {
   const next = { ...settings };
   if (patch.gatewayId !== void 0) next.gatewayId = String(patch.gatewayId || "").trim().slice(0, 120);
   if (patch.gatewaySkipCache !== void 0) next.gatewaySkipCache = patch.gatewaySkipCache === true;
+  if (patch.quotaEnforcement !== void 0) next.quotaEnforcement = patch.quotaEnforcement === "strict" ? "strict" : "advisory";
   if (patch.allowPublic !== void 0) next.allowPublic = patch.allowPublic === true;
   if (patch.defaultMaxOutputTokens !== void 0) {
     next.defaultMaxOutputTokens = Math.min(131072, Math.max(1, Number(patch.defaultMaxOutputTokens) || 1024));
@@ -10579,6 +10589,33 @@ var DICT = {
   "admin.settings.saved": { zh: "\u8BBE\u7F6E\u5DF2\u4FDD\u5B58\u3002", en: "Settings saved." },
   "admin.settings.invalidJson": { zh: "JSON \u65E0\u6548\uFF1A{error}", en: "Invalid JSON: {error}" },
   "admin.setupWarning": { zh: "\u8BF7\u5148\u8BBE\u7F6E ADMIN_PASSWORD \u73AF\u5883\u53D8\u91CF\uFF0C\u518D\u4F7F\u7528\u7BA1\u7406\u9762\u677F\u3002", en: "Set the ADMIN_PASSWORD environment variable before using the admin panel." },
+  "nav.docs": { zh: "\u6587\u6863", en: "Docs" },
+  "nav.theme": { zh: "\u5207\u6362\u660E\u6697\u4E3B\u9898", en: "Toggle light / dark theme" },
+  "landing.cta.docs": { zh: "\u63A5\u53E3\u6587\u6863", en: "API reference" },
+  "landing.cta.admin": { zh: "\u7BA1\u7406\u9762\u677F", en: "Admin panel" },
+  "landing.ledger.free": { zh: "\u514D\u8D39", en: "FREE" },
+  "landing.ledger.usage": { zh: "\u4ECA\u65E5\u989D\u5EA6\u5DF2\u7528", en: "Used today" },
+  "landing.features.title": { zh: "\u4E3A\u514D\u8D39\u8BA1\u5212\u800C\u751F\u7684\u7F51\u5173", en: "Built for the free plan" },
+  "landing.features.sub": { zh: "\u590D\u7528\u5E73\u53F0\u80FD\u529B\uFF0C\u5C11\u624B\u6413\u8F6E\u5B50\uFF0C\u628A\u514D\u8D39 Neuron \u82B1\u5728\u771F\u6B63\u9700\u8981\u7684\u5730\u65B9\u3002", en: "Platform primitives, fewer wheels reinvented, and free neurons spent where they matter." },
+  "cap.voice": { zh: "\u8BED\u97F3", en: "voice" },
+  "cap.decision": { zh: "\u51B3\u7B56 / \u5206\u7C7B", en: "decision" },
+  "cap.embedding": { zh: "\u5411\u91CF", en: "embedding" },
+  "cap.image_generation": { zh: "\u56FE\u50CF\u751F\u6210", en: "image gen" },
+  "cap.transcription": { zh: "\u8BED\u97F3\u8F6C\u6587\u672C", en: "speech \u2192 text" },
+  "cap.speech_synthesis": { zh: "\u6587\u672C\u8F6C\u8BED\u97F3", en: "text \u2192 speech" },
+  "admin.settings.quotaMode": { zh: "\u989D\u5EA6\u6267\u884C\u6A21\u5F0F", en: "Quota enforcement" },
+  "admin.settings.quotaMode.strict": { zh: "\u4E25\u683C\uFF1A\u8C03\u7528\u524D\u672C\u5730\u9884\u7559", en: "Strict: reserve before calling upstream" },
+  "admin.settings.quotaMode.advisory": { zh: "\u5EFA\u8BAE\uFF1A\u6B63\u5E38\u4F7F\u7528\uFF0C\u7528\u5149\u5373\u505C", en: "Advisory: use normally until Cloudflare stops" },
+  "admin.settings.quotaModeHint": { zh: "\u5EFA\u8BAE\u6A21\u5F0F\u8BA9 Cloudflare \u6210\u4E3A\u6700\u7EC8\u88C1\u51B3\uFF0C\u6700\u5927\u5316\u6B63\u5E38\u4F7F\u7528\uFF1B\u4E25\u683C\u6A21\u5F0F\u4F1A\u5728\u672C\u5730\u63D0\u524D\u62E6\u622A\u8D85\u989D\u8BF7\u6C42\u3002", en: "Advisory lets Cloudflare be the final authority and maximizes normal use; strict pre-blocks over-budget requests locally." },
+  "admin.settings.gatewaySkipCache": { zh: "\u8DF3\u8FC7 AI Gateway \u7F13\u5B58", en: "Skip AI Gateway cache" },
+  "admin.overview.history": { zh: "\u8FD1 7 \u5929\u7528\u91CF", en: "7-day usage" },
+  "admin.overview.historyEmpty": { zh: "\u6682\u65E0\u5386\u53F2\u7528\u91CF", en: "No usage history yet" },
+  "admin.overview.quotaPct": { zh: "\u4ECA\u65E5\u989D\u5EA6\u4F7F\u7528\u7387", en: "Today's quota usage" },
+  "admin.accounts.testing": { zh: "\u6D4B\u8BD5\u4E2D\u2026", en: "Testing\u2026" },
+  "admin.accounts.adding": { zh: "\u6B63\u5728\u6DFB\u52A0\u2026", en: "Adding\u2026" },
+  "admin.keys.creating": { zh: "\u6B63\u5728\u521B\u5EFA\u2026", en: "Creating\u2026" },
+  "admin.settings.saving": { zh: "\u4FDD\u5B58\u4E2D\u2026", en: "Saving\u2026" },
+  "common.copiedShort": { zh: "\u5DF2\u590D\u5236", en: "Copied" },
   "docs.nav.home": { zh: "\u9996\u9875", en: "Home" },
   "docs.nav.api": { zh: "\u63A5\u53E3", en: "API" },
   "docs.nav.freeTier": { zh: "\u514D\u8D39\u989D\u5EA6", en: "Free tier" },
@@ -10616,45 +10653,114 @@ function clientDictionary(lang) {
 }
 
 // src/ui/pages.js
+var ICONS = {
+  bolt: '<path d="M13 2 3 14h7l-1 8 10-12h-7l1-8z"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32 1.41-1.41"/>',
+  moon: '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>',
+  search: '<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>',
+  copy: '<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
+  check: '<path d="M20 6 9 17l-5-5"/>',
+  book: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>',
+  sliders: '<path d="M4 21v-7m0-4V3m8 18v-9m0-4V3m8 18v-5m0-4V3M1 14h6m2-6h6m2 8h6"/>',
+  wallet: '<path d="M19 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0 0 4h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5"/><path d="M16 12h.01"/>',
+  sparkles: '<path d="m12 3-1.9 5.1L5 10l5.1 1.9L12 17l1.9-5.1L19 10l-5.1-1.9L12 3z"/><path d="M5 3v4M3 5h4M19 17v4m-2-2h4"/>',
+  gauge: '<path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/>',
+  layers: '<path d="m12 2 9 5-9 5-9-5 9-5z"/><path d="m3 12 9 5 9-5"/><path d="m3 17 9 5 9-5"/>',
+  shield: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>',
+  activity: '<path d="M22 12h-4l-3 9L9 3l-3 9H2"/>',
+  users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
+  key: '<path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.78 7.78 5.5 5.5 0 0 1 7.78-7.78zm0 0L15.5 7.5m0 0 3 3L22 7l-3-3m-3.5 3.5L19 4"/>',
+  settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
+  refresh: '<path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/>',
+  logout: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5m5 5H9"/>',
+  lock: '<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  trash: '<path d="M3 6h18m-2 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>',
+  power: '<path d="M18.36 6.64a9 9 0 1 1-12.73 0M12 2v10"/>',
+  external: '<path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><path d="M15 3h6v6M10 14 21 3"/>',
+  terminal: '<path d="m4 17 6-6-6-6M12 19h8"/>',
+  cpu: '<rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 1v3m6-3v3M9 20v3m6-3v3M20 9h3m-3 6h3M1 9h3m-3 6h3"/>',
+  database: '<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 3 0 0 0 18 0V5"/><path d="M3 12a9 3 0 0 0 18 0"/>',
+  globe: '<circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>',
+  code: '<path d="m16 18 6-6-6-6M8 6l-6 6 6 6"/>'
+};
+function icon(name, className = "h-4 w-4") {
+  return `<svg class="${className}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name] || ""}</svg>`;
+}
 var BASE_CSS = `
-:root{color-scheme:light dark}
-*{box-sizing:border-box}
-html{scroll-behavior:smooth}
-body{margin:0;font-family:ui-sans-serif,system-ui,-apple-system,sans-serif}
-.wrap{max-width:1200px;margin:0 auto;padding:0 24px}
-.nav .wrap{display:flex;align-items:center;gap:14px;height:64px}
-.spacer{flex:1}
-.app{display:grid;grid-template-columns:216px 1fr;min-height:calc(100vh - 64px)}
-.side{padding:22px 14px}
-.main{padding:28px 30px 64px;min-width:0}
-.tab{display:none}
-.tab.active{display:block}
-.hero-grid{display:grid;grid-template-columns:minmax(0,1.22fr) minmax(330px,.78fr);gap:44px;align-items:center;padding:74px 0 60px}
-.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
-.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:18px}
-.split{display:grid;grid-template-columns:1fr 1fr;gap:16px}
-.form{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;align-items:end}
-.form.inline{grid-template-columns:1fr auto}
-.dlg-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-@media(max-width:980px){.hero-grid{grid-template-columns:1fr}.cards{grid-template-columns:1fr}.app{grid-template-columns:1fr}.side{display:flex;gap:6px;overflow:auto}.main{padding:20px 18px}.split,.form,.kpis{grid-template-columns:1fr 1fr}}
-@media(max-width:680px){.cards,.split,.form,.dlg-grid,.kpis{grid-template-columns:1fr}.wrap{padding:0 16px}}
-@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
+html[data-theme="violet"]{color-scheme:light;--p:54.134% 0.2466 293.01;--pc:100% 0 0;--s:70.897% 0.1592 293.54;--sc:22.088% 0.0663 297.89;--a:81.116% 0.1013 293.57;--ac:22.088% 0.0663 297.89;--n:27.808% 0.0296 256.85;--nc:98.463% 0.0017 247.84;--b1:100% 0 0;--b2:96.914% 0.0161 293.76;--b3:94.335% 0.0284 294.59;--bc:27.808% 0.0296 256.85;--in:62.308% 0.188 259.81;--inc:100% 0 0;--su:69.587% 0.1491 162.48;--suc:100% 0 0;--wa:76.859% 0.1647 70.08;--wac:22.088% 0.0663 297.89;--er:63.683% 0.2078 25.33;--erc:100% 0 0;--rounded-box:1rem;--rounded-btn:.625rem;--rounded-badge:1.9rem;--animation-btn:.2s;--animation-input:.2s;--btn-focus-scale:.97;--border-btn:1px}
+html[data-theme="violet-dark"]{color-scheme:dark;--p:60.563% 0.2189 292.72;--pc:100% 0 0;--s:70.897% 0.1592 293.54;--sc:22.088% 0.0663 297.89;--a:81.116% 0.1013 293.57;--ac:22.088% 0.0663 297.89;--n:37.293% 0.0306 259.73;--nc:98.463% 0.0017 247.84;--b1:16.486% 0.0429 291.98;--b2:20.891% 0.0662 292.95;--b3:27.701% 0.0768 292.45;--bc:93.092% 0.0367 294.17;--in:71.374% 0.1434 254.62;--inc:16.486% 0.0429 291.98;--su:77.294% 0.1535 163.22;--suc:16.486% 0.0429 291.98;--wa:83.686% 0.1644 84.43;--wac:22.088% 0.0663 297.89;--er:71.063% 0.1661 22.22;--erc:22.088% 0.0663 297.89;--rounded-box:1rem;--rounded-btn:.625rem;--rounded-badge:1.9rem;--animation-btn:.2s;--animation-input:.2s;--btn-focus-scale:.97;--border-btn:1px}
+body{font-family:'Inter',ui-sans-serif,system-ui,-apple-system,sans-serif;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1200px;margin-left:auto;margin-right:auto;padding-left:1.5rem;padding-right:1.5rem}
+.hero-grid-bg{background-image:linear-gradient(oklch(var(--bc)/.07) 1px,transparent 1px),linear-gradient(90deg,oklch(var(--bc)/.07) 1px,transparent 1px);background-size:56px 56px;mask-image:radial-gradient(ellipse 70% 65% at 50% 35%,#000 25%,transparent 78%);-webkit-mask-image:radial-gradient(ellipse 70% 65% at 50% 35%,#000 25%,transparent 78%)}
+.theme-icon-dark{display:none}
+html[data-theme="violet-dark"] .theme-icon-light{display:none}
+html[data-theme="violet-dark"] .theme-icon-dark{display:inline-flex}
+.fade-up{animation:fadeUp .5s cubic-bezier(.22,1,.36,1) both}
+@keyframes fadeUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+@keyframes popIn{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:none}}
+.pop-in{animation:popIn .25s cubic-bezier(.22,1,.36,1) both}
+.tab-panel{display:none}
+.tab-panel.active{display:block;animation:fadeUp .35s cubic-bezier(.22,1,.36,1) both}
+.nav-item.active{background:oklch(var(--p)/.12);color:oklch(var(--p));font-weight:600;box-shadow:inset 3px 0 0 oklch(var(--p))}
+.progress{transition:all .5s cubic-bezier(.22,1,.36,1)}
+tr.model-row{cursor:pointer;transition:background-color .15s ease}
+tr.model-row:hover{background:oklch(var(--p)/.07)}
+tr.model-row:focus-visible{outline:2px solid oklch(var(--p));outline-offset:-2px}
+.card-lift{transition:transform .2s ease,box-shadow .2s ease}
+.card-lift:hover{transform:translateY(-3px);box-shadow:0 18px 40px -18px oklch(var(--p)/.35)}
+.alert-slot{display:none}
+.alert-slot.show{display:flex}
+.tiny{font-size:.78rem;color:oklch(var(--bc)/.6)}
+.docs{max-width:56rem;padding-top:2.5rem;padding-bottom:5rem;line-height:1.75}
+.docs h1{font-size:2.1rem;font-weight:800;letter-spacing:-.02em;margin:0 0 .75rem;color:oklch(var(--bc))}
+.docs h2{font-size:1.35rem;font-weight:700;margin:2rem 0 .6rem;padding-bottom:.35rem;border-bottom:1px solid oklch(var(--b3))}
+.docs h3{font-size:1.05rem;font-weight:650;margin:1.25rem 0 .45rem}
+.docs p,.docs li{color:oklch(var(--bc)/.72);font-size:.95rem}
+.docs strong{color:oklch(var(--bc))}
+.docs a{color:oklch(var(--p));text-decoration:underline;text-underline-offset:3px}
+.docs code{background:oklch(var(--b2));border:1px solid oklch(var(--b3));border-radius:.375rem;padding:.1rem .35rem;font-size:.82rem;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+.docs pre{background:oklch(var(--b2));border:1px solid oklch(var(--b3));border-radius:.75rem;padding:1rem;overflow:auto;font-size:.82rem;line-height:1.6}
+.docs pre code{background:none;border:0;padding:0}
+.docs .table-scroll{overflow-x:auto;border:1px solid oklch(var(--b3));border-radius:.75rem;margin:1rem 0;background:oklch(var(--b1))}
+.docs table{width:100%;border-collapse:collapse;font-size:.86rem}
+.docs th{text-align:left;padding:.6rem .75rem;background:oklch(var(--b2));font-weight:650;border-bottom:1px solid oklch(var(--b3))}
+.docs td{padding:.6rem .75rem;border-bottom:1px solid oklch(var(--b3));vertical-align:top}
+.docs tr:last-child td{border-bottom:0}
+.docs .callout{border-left:3px solid oklch(var(--p));background:oklch(var(--b2));padding:.85rem 1rem;border-radius:0 .6rem .6rem 0;margin:1.1rem 0}
+.docs ul,.docs ol{padding-left:1.25rem}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.001ms!important;transition-duration:.001ms!important;scroll-behavior:auto!important}}
 `;
 var CLIENT_HELPERS = `
 const $=(s,r=document)=>r.querySelector(s);const $$=(s,r=document)=>[...r.querySelectorAll(s)];
 const esc=(v)=>String(v??'').replace(/[&<>"']/g,(c)=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const I=window.__I18N__||{};
 const T=(k,v={})=>String(I[k]??k).replace(/\\{(\\w+)\\}/g,(_,n)=>v[n]==null?'':String(v[n]));
+const ICON=Object.assign({}, window.__ICONS__||{}, {
+ copy:'<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
+ check:'<path d="M20 6 9 17l-5-5"/>',
+ trash:'<path d="M3 6h18m-2 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>',
+ power:'<path d="M18.36 6.64a9 9 0 1 1-12.73 0M12 2v10"/>',
+ external:'<path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><path d="M15 3h6v6M10 14 21 3"/>',
+ refresh:'<path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/>',
+ close:'<path d="M18 6 6 18M6 6l12 12"/>'
+});
+const icon=(name,cls)=>'<svg class="'+(cls||'h-4 w-4')+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(ICON[name]||'')+'</svg>';
 async function api(path,opt={}){const r=await fetch(path,{...opt,headers:{'Content-Type':'application/json',...(opt.headers||{})}});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error?.message||d.error||('HTTP '+r.status));return d}
 function nf(n){return Number(n||0).toLocaleString(window.__LANG__==='zh'?'zh-CN':'en-US')}
 function money(v){return Number(v)<0.01?'$'+Number(v).toFixed(4):'$'+Number(v).toFixed(3)}
-function setMsg(el,text,ok=true){el.textContent=text;el.className='msg show '+(ok?'ok':'err')}
 function copyText(text){return navigator.clipboard.writeText(text)}
 function taskLabel(t){return T('task.'+t)}
-function caps(m){const c=m.capabilities||{};return [c.reasoning&&T('cap.reasoning'),c.function_calling&&T('cap.tools'),c.vision&&T('cap.vision'),c.audio_input&&T('cap.audio_in'),c.audio_output&&T('cap.audio_out'),c.structured_output&&T('cap.json'),c.streaming&&T('cap.streaming')].filter(Boolean)}
-function tier(m){return m.performance?.tier||'C'}
-function priceKind(k){const key='price.'+k;return I[key]?T(key):k}
+function caps(m){const c=m.capabilities||{};return [c.reasoning&&T('cap.reasoning'),c.function_calling&&T('cap.tools'),c.vision&&T('cap.vision'),(c.audio_input||c.audio_output)&&T('cap.voice'),c.audio_input&&T('cap.audio_in'),c.audio_output&&T('cap.audio_out'),(c.decision||m.task==='text-classification'||m.task==='image-classification')&&T('cap.decision'),(c.embedding||m.task==='text-embeddings')&&T('cap.embedding'),(c.image_generation||m.task==='text-to-image')&&T('cap.image_generation'),(c.transcription||m.task==='automatic-speech-recognition')&&T('cap.transcription'),(c.speech_synthesis||m.task==='text-to-speech')&&T('cap.speech_synthesis'),c.structured_output&&T('cap.json'),c.streaming&&T('cap.streaming')].filter((v,i,a)=>v&&a.indexOf(v)===i)}
+function capBadge(x){return '<span class="badge badge-xs whitespace-nowrap border-primary/20 bg-primary/10 font-medium text-primary">'+esc(x)+'</span>'}
+function tierOf(m){return m.performance?.tier||'C'}
+function tierBadge(t){const map={S:'badge-primary',A:'badge-secondary',B:'badge-accent',C:'badge-ghost',D:'badge-outline'};return '<span class="badge '+(map[t]||'badge-ghost')+' badge-sm font-mono font-bold">'+esc(t)+'</span>'}
 function priceOf(m){const t=m.pricing?.tokens||{};if(t.input_usd_per_million!=null||t.output_usd_per_million!=null){const i=t.input_usd_per_million!=null?money(t.input_usd_per_million):'\u2014';const o=t.output_usd_per_million!=null?money(t.output_usd_per_million):'\u2014';return i+' / '+o+' /M'}return m.pricing?.display||'\u2014'}
+function priceKind(k){const key='price.'+k;return I[key]?T(key):k}
+function toast(msg,ok=true){const box=$('#toasts');if(!box)return;const el=document.createElement('div');el.className='alert '+(ok?'alert-success':'alert-error')+' shadow-lg pop-in text-sm';el.innerHTML='<span>'+esc(msg)+'</span>';box.appendChild(el);setTimeout(()=>{el.style.opacity='0';el.style.transition='opacity .3s';setTimeout(()=>el.remove(),320)},3200)}
+function setMsg(el,text,ok=true){if(!el)return;el.textContent=text;el.className='alert alert-slot show '+(ok?'alert-success':'alert-error')+' text-sm'}
+function toggleTheme(){const d=document.documentElement;const dark=d.getAttribute('data-theme')==='violet-dark';const next=dark?'violet':'violet-dark';d.setAttribute('data-theme',next);d.classList.toggle('dark',!dark);try{localStorage.setItem('theme',next)}catch(e){}}
+document.addEventListener('click',(e)=>{if(e.target.closest('[data-theme-toggle]'))toggleTheme()});
 `;
 function escapeAttr(value) {
   return String(value || "").replace(/[&<>"']/g, (char) => ({
@@ -10668,85 +10774,57 @@ function escapeAttr(value) {
 function shell({ title, description = "", body, script = "", authenticated = null, lang = "zh" }) {
   const dictionary = JSON.stringify(clientDictionary(lang)).replace(/</g, "\\u003c");
   const authScript = authenticated === null ? "" : `window.__AUTHENTICATED__=${authenticated ? "true" : "false"};`;
-  return `<!doctype html><html lang="${lang === "zh" ? "zh-CN" : "en"}" data-theme="light"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  return `<!doctype html><html lang="${lang === "zh" ? "zh-CN" : "en"}" data-theme="violet"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${escapeAttr(title)}</title><meta name="description" content="${escapeAttr(description)}">
-<script src="https://cdn.tailwindcss.com?plugins=daisyui"></script>
-<script>
-window.tailwind = {
-  config: {
-    darkMode: ['class','[data-theme="dark"]'],
-    theme: {
-      extend: {
-        colors: {
-          violet: {
-            50:'#f5f3ff',100:'#ede9fe',200:'#ddd6fe',300:'#c4b5fd',400:'#a78bfa',
-            500:'#8b5cf6',600:'#7c3aed',700:'#6d28d9',800:'#5b21b6',900:'#4c1d95'
-          }
-        },
-        fontFamily: { sans: ['Inter','ui-sans-serif','system-ui','sans-serif'] }
-      }
-    },
-    daisyui: {
-      themes: [
-        {
-          light: {
-            primary:'#7c3aed', 'primary-content':'#ffffff',
-            secondary:'#a78bfa', 'secondary-content':'#1f1235',
-            accent:'#c4b5fd', 'accent-content':'#1f1235',
-            neutral:'#1f2937', 'neutral-content':'#f9fafb',
-            'base-100':'#ffffff', 'base-200':'#f5f3ff', 'base-300':'#ede9fe',
-            'base-content':'#1f2937',
-            info:'#3b82f6', success:'#10b981', warning:'#f59e0b', error:'#ef4444'
-          },
-          dark: {
-            primary:'#8b5cf6', 'primary-content':'#ffffff',
-            secondary:'#a78bfa', 'secondary-content':'#f5f3ff',
-            accent:'#c4b5fd', 'accent-content':'#1f1235',
-            neutral:'#374151', 'neutral-content':'#f9fafb',
-            'base-100':'#0f0a1f', 'base-200':'#1a1033', 'base-300':'#2a1f4a',
-            'base-content':'#e9e4ff',
-            info:'#60a5fa', success:'#34d399', warning:'#fbbf24', error:'#f87171'
-          }
-        }
-      ]
-    }
-  }
-};
-</script>
+<script src="https://cdn.tailwindcss.com?plugins=typography"></script>
+<link href="https://cdn.jsdelivr.net/npm/daisyui@4.12.10/dist/full.min.css" rel="stylesheet" type="text/css" />
 <link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
-<style>${BASE_CSS}</style></head><body>${body}
-<script>window.__LANG__=${JSON.stringify(lang)};window.__I18N__=${dictionary};${authScript}
-(function(){const t=localStorage.getItem('theme')||'light';document.documentElement.setAttribute('data-theme',t);document.documentElement.classList.toggle('dark',t==='dark');})();</script>
+<script>(function(){var d=document.documentElement;var t='violet';try{var s=localStorage.getItem('theme');if(s==='violet-dark'||s==='dark')t='violet-dark';}catch(e){}d.setAttribute('data-theme',t);d.classList.toggle('dark',t==='violet-dark');})();</script>
+<style>${BASE_CSS}</style></head><body class="min-h-screen bg-base-200 text-base-content antialiased">${body}
+<div id="toasts" class="toast toast-end z-[60]"></div>
+<script>window.__LANG__=${JSON.stringify(lang)};window.__I18N__=${dictionary};window.__ICONS__=${JSON.stringify(ICONS).replace(/</g, "\\u003c")};${authScript}</script>
 <script>${CLIENT_HELPERS}${script}</script></body></html>`;
 }
 function nav(lang, { status = false } = {}) {
-  return `<header class="nav"><div class="wrap">
-<a class="brand" href="/?lang=${lang}"><span class="mark">W</span> ${t(lang, "brand.name")}</a>
-${status ? `<span class="pill"><span class="dot" id="health-dot"></span><span id="health-text">${t(lang, "nav.status.checking")}</span></span>` : ""}
-<span class="spacer"></span>
-<button class="btn btn-sm btn-ghost" onclick="(function(){const d=document.documentElement;const t=d.getAttribute('data-theme')==='dark'?'light':'dark';d.setAttribute('data-theme',t);d.classList.toggle('dark',t==='dark');localStorage.setItem('theme',t);})()">Theme</button>
-<div class="lang-switch" role="group" aria-label="Language">
-<a href="?lang=zh" hreflang="zh" class="${lang === "zh" ? "active" : ""}">${t(lang, "nav.lang.zh")}</a>
-<a href="?lang=en" hreflang="en" class="${lang === "en" ? "active" : ""}">${t(lang, "nav.lang.en")}</a>
+  return `<header class="sticky top-0 z-40 border-b border-base-300/70 bg-base-100/80 backdrop-blur-xl">
+<div class="wrap flex h-16 items-center gap-2 sm:gap-3">
+<a class="flex items-center gap-2.5 text-[15px] font-bold tracking-tight" href="/?lang=${lang}">
+<span class="grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-br from-primary to-secondary text-primary-content shadow-lg shadow-primary/25">${icon("bolt", "h-5 w-5")}</span>
+<span class="hidden sm:inline">${t(lang, "brand.name")}</span>
+</a>
+${status ? `<span class="badge badge-outline hidden gap-2 border-base-300 bg-base-100/60 py-3 text-[11px] font-medium text-base-content/70 md:inline-flex"><span id="health-dot" class="h-2 w-2 rounded-full bg-success shadow-[0_0_0_3px_oklch(var(--su)/.2)]"></span><span id="health-text">${t(lang, "nav.status.checking")}</span></span>` : ""}
+<span class="flex-1"></span>
+<a class="btn btn-ghost btn-sm hidden sm:inline-flex" href="/docs/api?lang=${lang}">${t(lang, "nav.docs")}</a>
+<button class="btn btn-ghost btn-sm btn-square" data-theme-toggle aria-label="${t(lang, "nav.theme")}" title="${t(lang, "nav.theme")}">
+<span class="theme-icon-light">${icon("moon", "h-[18px] w-[18px]")}</span>
+<span class="theme-icon-dark">${icon("sun", "h-[18px] w-[18px]")}</span>
+</button>
+<div class="join" role="group" aria-label="Language">
+<a href="?lang=zh" hreflang="zh" class="join-item btn btn-xs ${lang === "zh" ? "btn-active" : "btn-ghost"}">${t(lang, "nav.lang.zh")}</a>
+<a href="?lang=en" hreflang="en" class="join-item btn btn-xs ${lang === "en" ? "btn-active" : "btn-ghost"}">${t(lang, "nav.lang.en")}</a>
 </div>
-<a class="btn sm" href="/admin?lang=${lang}">${t(lang, "nav.admin")}</a>
+<a class="btn btn-primary btn-sm gap-1.5 shadow-md shadow-primary/20" href="/admin?lang=${lang}">${icon("sliders", "h-4 w-4")}<span class="hidden sm:inline">${t(lang, "nav.admin")}</span></a>
 </div></header>`;
 }
 var LANDING_SCRIPT = `
-const state={models:[],meta:{}};
+const state={models:[],meta:{},caps:new Set()};
+const CAP_KEYS=[['reasoning','reasoning'],['function_calling','function_calling'],['vision','vision'],['audio','audio_input'],['decision','decision'],['embedding','embedding'],['image_generation','image_generation'],['transcription','transcription'],['speech_synthesis','speech_synthesis'],['structured_output','structured_output'],['streaming','streaming']];
+const CAP_LABEL={reasoning:'cap.reasoning',function_calling:'cap.tools',vision:'cap.vision',audio:'cap.voice',decision:'cap.decision',embedding:'cap.embedding',image_generation:'cap.image_generation',transcription:'cap.transcription',speech_synthesis:'cap.speech_synthesis',structured_output:'cap.json',streaming:'cap.streaming'};
+function hasCap(m,key){const c=m.capabilities||{};if(key==='audio')return !!(c.audio_input||c.audio_output||m.task==='automatic-speech-recognition'||m.task==='text-to-speech');if(key==='decision')return !!(c.decision||m.task==='text-classification'||m.task==='image-classification');if(key==='embedding')return !!(c.embedding||m.task==='text-embeddings');if(key==='image_generation')return !!(c.image_generation||m.task==='text-to-image');if(key==='transcription')return !!(c.transcription||m.task==='automatic-speech-recognition');if(key==='speech_synthesis')return !!(c.speech_synthesis||m.task==='text-to-speech');return !!c[key]}
 async function load(){
   try{
     const [cat,stats]=await Promise.all([api('/api/catalog?include_paid=0'),api('/api/stats').catch(()=>({}))]);
     state.models=cat.data||[];state.meta=cat.meta||{};
     $('#health-text').textContent=state.meta.stale?T('nav.status.cached'):T('nav.status.live');
-    $('#health-dot').className='dot'+(state.meta.stale?' warn':'');
+    $('#health-dot').className='h-2 w-2 rounded-full '+(state.meta.stale?'bg-warning':'bg-success');
     $('#stat-models').textContent=nf(state.meta.free_models??state.models.length);
     $('#stat-neurons').textContent=nf(state.meta.free_daily_neurons||10000);
     $('#stat-accounts').textContent=nf(stats.total_accounts||0);
     const pct=Number(stats.usage_percentage)||0;
     $('#stat-usage').textContent=pct.toFixed(pct>=10?0:1)+'%';
-    $('#usage-fill').style.width=Math.min(100,pct)+'%';
+    $('#usage-fill').value=Math.min(100,pct);
     const daily=Number(stats.free_daily_neurons)||10000;
     const total=daily*(Number(stats.total_accounts)||0);
     $('#stat-remaining').textContent=total?nf(Math.max(0,Math.round(total*(1-pct/100)))):'\u2014';
@@ -10755,117 +10833,202 @@ async function load(){
     $('#coverage').textContent=T('landing.coverage',{free:state.meta.free_models??state.models.length,partners:state.meta.partner_models??0,authors});
     const tasks=[...new Set(state.models.map(m=>m.task))].sort();
     $('#task-filter').innerHTML='<option value="">'+esc(T('common.allTasks'))+'</option>'+tasks.map(t=>'<option value="'+esc(t)+'">'+esc(taskLabel(t))+'</option>').join('');
+    renderChips();
     render();
   }catch(e){
     $('#health-text').textContent=T('nav.status.offline');
-    $('#health-dot').className='dot off';
-    const el=$('#error');el.textContent=e.message;el.className='msg show err';
+    $('#health-dot').className='h-2 w-2 rounded-full bg-error';
+    const el=$('#error');if(el){el.textContent=e.message;el.className='alert alert-error mt-4 text-sm'}
   }
+}
+function renderChips(){
+  const box=$('#cap-chips');if(!box)return;
+  box.innerHTML=CAP_KEYS.map(([key])=>{const active=state.caps.has(key);return '<button type="button" data-cap="'+key+'" class="btn btn-xs rounded-full '+(active?'btn-primary':'btn-outline border-base-300 bg-base-100')+'">'+esc(T(CAP_LABEL[key]))+'</button>'}).join('');
 }
 function render(){
   const q=($('#search').value||'').toLowerCase();const task=$('#task-filter').value;
-  let rows=state.models.filter(m=>(!task||m.task===task)&&(!q||(m.id+' '+m.name+' '+m.description).toLowerCase().includes(q)));
+  let rows=state.models.filter(m=>(!task||m.task===task)&&(!q||(m.id+' '+m.name+' '+m.description).toLowerCase().includes(q))&&([...state.caps].every(c=>hasCap(m,c))));
   const sort=$('#sort').value;
   const cmp={performance:(a,b)=>(b.performance?.score||0)-(a.performance?.score||0),price:(a,b)=>{const av=a.pricing?.tokens?.output_usd_per_million??a.pricing?.items?.[0]?.usd??Infinity;const bv=b.pricing?.tokens?.output_usd_per_million??b.pricing?.items?.[0]?.usd??Infinity;return av-bv},context:(a,b)=>(b.context_window||0)-(a.context_window||0),name:(a,b)=>a.name.localeCompare(b.name),updated:(a,b)=>(Date.parse(b.created_at||0)||0)-(Date.parse(a.created_at||0)||0)};
   rows=[...rows].sort(cmp[sort]||cmp.performance);
   $('#model-rows').innerHTML=rows.map((m,i)=>{
-    const t=m.performance||{};const c=caps(m);
-    return '<tr class="model-row" data-id="'+esc(m.id)+'" tabindex="0">'+
-      '<td><span class="rank">'+(t.rank||i+1)+'</span></td>'+
-      '<td><div class="model-name">'+esc(m.name)+'</div><div class="model-id">'+esc(m.id)+'</div>'+(m.deprecated?'<span class="badge paid">'+esc(T('common.deprecated'))+'</span>':'')+'</td>'+
-      '<td data-label="'+esc(T('landing.table.task'))+'"><span class="badge">'+esc(taskLabel(m.task))+'</span></td>'+
-      '<td data-label="'+esc(T('landing.table.context'))+'" class="nowrap">'+(m.context_window?nf(m.context_window)+' tok':'\u2014')+'</td>'+
-      '<td data-label="'+esc(T('landing.table.caps'))+'">'+(c.length?c.map(x=>'<span class="badge">'+esc(x)+'</span>').join(''):'<span class="muted">\u2014</span>')+'</td>'+
-      '<td data-label="'+esc(T('landing.table.price'))+'" class="price">'+esc(priceOf(m))+'</td>'+
-      '<td data-label="'+esc(T('landing.table.daily'))+'" class="nowrap">'+(m.free_daily_output_tokens?nf(m.free_daily_output_tokens)+' tok/day':'\u2014')+'</td>'+
-      '<td data-label="'+esc(T('landing.table.tier'))+'"><span class="tier '+tier(m)+'">'+tier(m)+'</span> <span class="tiny">'+(t.score??'\u2014')+'</span></td></tr>';
-  }).join('')||'<tr><td colspan="8" class="muted" style="padding:24px">'+esc(T('landing.noMatch'))+'</td></tr>';
+    const t=m.performance||{};const c=caps(m);const tier=tierOf(m);
+    return '<tr class="model-row fade-up" style="animation-delay:'+Math.min(i*18,280)+'ms" data-id="'+esc(m.id)+'" tabindex="0">'+
+      '<td><span class="badge badge-ghost badge-sm font-mono">'+(t.rank||i+1)+'</span></td>'+
+      '<td><div class="font-semibold leading-tight">'+esc(m.name)+'</div><div class="font-mono text-[11px] text-base-content/50">'+esc(m.id)+'</div>'+(m.deprecated?'<span class="badge badge-warning badge-outline badge-sm mt-1">'+esc(T('common.deprecated'))+'</span>':'')+'</td>'+
+      '<td><span class="badge badge-outline badge-sm whitespace-nowrap border-base-300">'+esc(taskLabel(m.task))+'</span></td>'+
+      '<td class="whitespace-nowrap font-mono text-xs">'+(m.context_window?nf(m.context_window)+' tok':'\u2014')+'</td>'+
+      '<td><div class="flex max-w-xs flex-wrap gap-1">'+(c.length?c.map(capBadge).join(''):'<span class="text-base-content/40">\u2014</span>')+'</div></td>'+
+      '<td class="font-mono text-xs">'+esc(priceOf(m))+'</td>'+
+      '<td class="whitespace-nowrap font-mono text-xs">'+(m.free_daily_output_tokens?nf(m.free_daily_output_tokens)+' tok/day':'\u2014')+'</td>'+
+      '<td class="whitespace-nowrap">'+tierBadge(tier)+' <span class="font-mono text-[11px] text-base-content/50">'+(t.score??'\u2014')+'</span></td></tr>';
+  }).join('')||'<tr><td colspan="8" class="py-12 text-center text-sm text-base-content/50">'+esc(T('landing.noMatch'))+'</td></tr>';
   $('#model-count').textContent=T('landing.count',{shown:rows.length,total:state.models.length});
 }
 function openModel(id){
   const m=state.models.find(x=>x.id===id);if(!m)return;
   const t=m.performance||{};const c=caps(m);
-  const items=(m.pricing?.items||[]).map(it=>'<li><span class="mono small">'+esc(priceKind(it.kind))+'</span><span class="price">'+(it.usd!=null?'$'+it.usd:'')+(it.neurons!=null?' \xB7 '+nf(it.neurons)+' n':'')+'</span></li>').join('')||'<li class="muted">\u2014</li>';
+  const items=(m.pricing?.items||[]).map(it=>'<li class="flex items-center justify-between gap-3 border-b border-base-300/60 py-2 text-sm last:border-0"><span class="font-mono text-xs text-base-content/60">'+esc(priceKind(it.kind))+'</span><span class="font-mono text-xs">'+(it.usd!=null?'$'+it.usd:'')+(it.neurons!=null?' \xB7 '+nf(it.neurons)+' n':'')+'</span></li>').join('')||'<li class="text-sm text-base-content/50">\u2014</li>';
   const rows=[
-    [T('detail.id'),'<span class="mono">'+esc(m.id)+'</span> <button class="btn sm" data-copy-id="'+esc(m.id)+'">'+esc(T('common.copy'))+'</button>'],
+    [T('detail.id'),'<span class="font-mono text-xs break-all">'+esc(m.id)+'</span> <button class="btn btn-xs btn-ghost gap-1" data-copy-id="'+esc(m.id)+'">'+icon('copy','h-3 w-3')+esc(T('common.copy'))+'</button>'],
     [T('detail.author'),esc(m.owned_by||m.author||'\u2014')],
     [T('detail.task'),esc(taskLabel(m.task))],
     [T('detail.context'),m.context_window?nf(m.context_window)+' tok':'\u2014'],
     [T('detail.maxOutput'),m.max_output_tokens?nf(m.max_output_tokens)+' tok':'\u2014'],
     [T('detail.daily'),m.free_daily_output_tokens?nf(m.free_daily_output_tokens)+' tok/day':'\u2014'],
-    [T('detail.rank'),'#'+(t.rank||'\u2014')+' \xB7 '+T('detail.score')+' '+(t.score??'\u2014')+' ('+tier(m)+')'],
+    [T('detail.rank'),'#'+(t.rank||'\u2014')+' \xB7 '+T('detail.score')+' '+(t.score??'\u2014')+' ('+tierOf(m)+')'],
     [T('detail.released'),m.created?new Date(m.created*1000).toLocaleDateString(window.__LANG__==='zh'?'zh-CN':'en-US'):'\u2014'],
+    ['Neurons','<span class="font-mono text-xs">'+nf(m.pricing?.tokens?.input_neurons_per_million)+' in / '+nf(m.pricing?.tokens?.output_neurons_per_million)+' out per M</span>'],
   ];
-  $('#dlg-head').innerHTML='<div><h3>'+esc(m.name)+'</h3><div class="model-id">'+esc(m.id)+'</div></div>'+(m.deprecated?'<span class="badge paid">'+esc(T('common.deprecated'))+'</span>':'')+'<button class="btn sm" data-close="1">'+esc(T('common.close'))+'</button>';
-  $('#dlg-body').innerHTML='<dl class="dlg-grid">'+rows.map(([k,v])=>'<div><dt>'+esc(k)+'</dt><dd>'+v+'</dd></div>').join('')+'</dl>'+
-    '<div class="dlg-section"><h4>'+esc(T('detail.caps'))+'</h4>'+(c.length?c.map(x=>'<span class="badge">'+esc(x)+'</span>').join(''):'<span class="muted">\u2014</span>')+'</div>'+
-    '<div class="dlg-section"><h4>'+esc(T('detail.price'))+'</h4><ul class="list">'+items+'</ul></div>'+
-    '<div class="dlg-section"><h4>'+esc(T('detail.endpoints'))+'</h4>'+(m.endpoints||[]).map(x=>'<span class="badge">'+esc(x)+'</span>').join('')+'</div>'+
-    '<div class="dlg-section"><h4>'+esc(T('detail.aliases'))+'</h4>'+(m.aliases||[]).map(x=>'<span class="badge">'+esc(x)+'</span>').join('')+'</div>'+
-    '<div class="dlg-section"><a class="btn sm" href="'+esc(m.docs_url||'https://developers.cloudflare.com/workers-ai/models/')+'" target="_blank" rel="noopener">'+esc(T('detail.docs'))+'</a></div>';
+  $('#dlg-head').innerHTML='<div class="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">'+icon('cpu','h-5 w-5')+'</div><div class="min-w-0 flex-1"><h3 class="truncate text-lg font-bold tracking-tight">'+esc(m.name)+'</h3><div class="break-all font-mono text-[11px] text-base-content/50">'+esc(m.id)+'</div></div>'+(m.deprecated?'<span class="badge badge-warning badge-outline badge-sm">'+esc(T('common.deprecated'))+'</span>':'')+'<button class="btn btn-ghost btn-sm btn-square" data-close="1" aria-label="'+esc(T('common.close'))+'">'+icon('close','h-4 w-4')+'</button>';
+  $('#dlg-body').innerHTML='<dl class="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-2">'+rows.map(([k,v])=>'<div class="rounded-xl border border-base-300/70 bg-base-200/40 p-3"><dt class="text-[10px] font-semibold uppercase tracking-wider text-base-content/50">'+esc(k)+'</dt><dd class="mt-1 text-sm">'+v+'</dd></div>').join('')+'</dl>'+
+    '<div class="mb-5"><h4 class="mb-2 text-[11px] font-bold uppercase tracking-widest text-base-content/50">'+esc(T('detail.caps'))+'</h4><div class="flex flex-wrap gap-1.5">'+(c.length?c.map(capBadge).join(''):'<span class="text-sm text-base-content/50">\u2014</span>')+'</div></div>'+
+    '<div class="mb-5"><h4 class="mb-2 text-[11px] font-bold uppercase tracking-widest text-base-content/50">'+esc(T('detail.price'))+'</h4><ul class="rounded-xl border border-base-300/70 bg-base-200/40 px-3">'+items+'</ul></div>'+
+    '<div class="mb-5"><h4 class="mb-2 text-[11px] font-bold uppercase tracking-widest text-base-content/50">'+esc(T('detail.endpoints'))+'</h4><div class="flex flex-wrap gap-1.5">'+(m.endpoints||[]).map(x=>'<span class="badge badge-outline badge-sm font-mono">'+esc(x)+'</span>').join('')+'</div></div>'+
+    '<div class="mb-5"><h4 class="mb-2 text-[11px] font-bold uppercase tracking-widest text-base-content/50">'+esc(T('detail.aliases'))+'</h4><div class="flex flex-wrap gap-1.5">'+(m.aliases||[]).map(x=>'<span class="badge badge-ghost badge-sm font-mono">'+esc(x)+'</span>').join('')+'</div></div>'+
+    '<a class="btn btn-primary btn-sm gap-1.5" href="'+esc(m.docs_url||'https://developers.cloudflare.com/workers-ai/models/')+'" target="_blank" rel="noopener">'+icon('external','h-3.5 w-3.5')+esc(T('detail.docs'))+'</a>';
   const d=$('#model-dialog');
   if(typeof d.showModal==='function')d.showModal();else d.setAttribute('open','');
 }
 $('#task-filter').addEventListener('change',render);$('#sort').addEventListener('change',render);$('#search').addEventListener('input',render);
-$('#copy').addEventListener('click',async()=>{try{await copyText($('#endpoint').textContent.trim());$('#copy').textContent=T('common.copied');setTimeout(()=>$('#copy').textContent=T('common.copy'),1400)}catch{}});
+$('#cap-chips').addEventListener('click',(e)=>{const b=e.target.closest('[data-cap]');if(!b)return;const k=b.dataset.cap;if(state.caps.has(k))state.caps.delete(k);else state.caps.add(k);renderChips();render()});
+$('#copy').addEventListener('click',async()=>{try{await copyText($('#endpoint').value||$('#endpoint').textContent);const b=$('#copy');b.innerHTML=icon('check','h-4 w-4')+'<span>'+esc(T('common.copied'))+'</span>';setTimeout(()=>{b.innerHTML=icon('copy','h-4 w-4')+'<span>'+esc(T('common.copy'))+'</span>'},1400);toast(T('common.copied'))}catch{}});
 $('#model-rows').addEventListener('click',e=>{const tr=e.target.closest('tr[data-id]');if(tr)openModel(tr.dataset.id)});
 $('#model-rows').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){const tr=e.target.closest('tr[data-id]');if(tr){e.preventDefault();openModel(tr.dataset.id)}}});
 $('#model-dialog').addEventListener('click',async(e)=>{
   if(e.target===$('#model-dialog')){e.target.close();return}
   const close=e.target.closest('[data-close]');if(close){$('#model-dialog').close();return}
-  const copy=e.target.closest('[data-copy-id]');if(copy){try{await copyText(copy.dataset.copyId);copy.textContent=T('common.copied')}catch{}}
+  const copy=e.target.closest('[data-copy-id]');if(copy){try{await copyText(copy.dataset.copyId);copy.innerHTML=icon('check','h-3 w-3')+esc(T('common.copied'));toast(T('common.copied'))}catch{}}
 });
-$('#endpoint').textContent=location.origin+'/v1';
+$('#endpoint').value=location.origin+'/v1';
 load();
 `;
 async function handleLandingPage(request) {
   const lang = resolveLang(request);
   const body = `${nav(lang, { status: true })}
 <main>
-<section class="hero"><div class="wrap hero-grid">
-<div class="hero-copy">
-<p class="eyebrow">${t(lang, "landing.eyebrow")}</p>
-<h1>${t(lang, "landing.h1")}</h1>
-<p class="lead">${t(lang, "landing.lead")}</p>
-<div class="endpoint"><code id="endpoint">/v1</code><button id="copy">${t(lang, "common.copy")}</button></div>
-<p class="hero-meta" id="coverage">\u2014</p>
-<div id="error" class="msg err"></div>
+<section class="relative overflow-hidden border-b border-base-300/60">
+<div class="pointer-events-none absolute inset-0 -z-0">
+<div class="absolute -top-40 left-1/2 h-[520px] w-[860px] -translate-x-1/2 rounded-full bg-primary/20 blur-3xl"></div>
+<div class="absolute -bottom-48 right-[-12%] h-[420px] w-[520px] rounded-full bg-secondary/25 blur-3xl"></div>
+<div class="hero-grid-bg absolute inset-0"></div>
 </div>
-<aside class="ledger" aria-label="${t(lang, "landing.ledger.title")}">
-<div class="ledger-head"><span>${t(lang, "landing.ledger.title")}</span><span class="stamp">FREE</span></div>
-<div class="ledger-big"><b id="stat-neurons">10,000</b><span>${t(lang, "landing.stat.neurons")}</span></div>
-<div class="meter" role="img" aria-label="${t(lang, "landing.stat.usage")}"><i id="usage-fill"></i></div>
-<div class="meter-labels"><span id="stat-usage">0%</span><span>${t(lang, "landing.ledger.caption")}</span></div>
-<dl class="ledger-grid">
-<div><dt>${t(lang, "landing.stat.freeModels")}</dt><dd id="stat-models">\u2014</dd></div>
-<div><dt>${t(lang, "landing.stat.accounts")}</dt><dd id="stat-accounts">\u2014</dd></div>
-<div><dt>${t(lang, "landing.ledger.backend")}</dt><dd id="stat-backend">\u2014</dd></div>
-<div><dt>${t(lang, "landing.ledger.remaining")}</dt><dd id="stat-remaining">\u2014</dd></div>
-</dl>
-<p class="tiny">${t(lang, "landing.ledger.note")}</p>
+<div class="wrap relative grid items-center gap-12 py-14 lg:grid-cols-[1.15fr_.85fr] lg:py-24">
+<div class="fade-up">
+<span class="badge badge-outline gap-2 border-primary/40 bg-primary/10 px-3 py-3 text-[11px] font-semibold uppercase tracking-wider text-primary">${icon("sparkles", "h-3.5 w-3.5")} ${t(lang, "landing.eyebrow")}</span>
+<h1 class="mt-5 text-4xl font-extrabold leading-[1.08] tracking-tight sm:text-5xl lg:text-[3.3rem]">${t(lang, "landing.h1")}</h1>
+<p class="mt-5 max-w-xl text-base text-base-content/70 sm:text-lg">${t(lang, "landing.lead")}</p>
+<div class="join mt-7 w-full max-w-xl shadow-lg shadow-primary/10">
+<input id="endpoint" readonly class="input input-bordered join-item w-full font-mono text-xs sm:text-sm" value="/v1" aria-label="Base URL"/>
+<button id="copy" class="btn btn-primary join-item gap-2">${icon("copy", "h-4 w-4")}<span>${t(lang, "common.copy")}</span></button>
+</div>
+<div class="mt-4 flex flex-wrap gap-3">
+<a class="btn btn-primary gap-2 shadow-md shadow-primary/20" href="/docs/api?lang=${lang}">${icon("book", "h-4 w-4")} ${t(lang, "landing.cta.docs")}</a>
+<a class="btn btn-outline gap-2 border-base-300" href="/admin?lang=${lang}">${icon("sliders", "h-4 w-4")} ${t(lang, "landing.cta.admin")}</a>
+</div>
+<p class="mt-4 text-xs font-medium text-base-content/55" id="coverage">\u2014</p>
+<div id="error" class="alert alert-slot mt-4 text-sm"></div>
+</div>
+<aside class="card fade-up border border-primary/20 bg-base-100/85 shadow-2xl shadow-primary/10 backdrop-blur-xl" style="animation-delay:120ms" aria-label="${t(lang, "landing.ledger.title")}">
+<div class="card-body gap-4 p-6 sm:p-7">
+<div class="flex items-center justify-between">
+<span class="flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-base-content/55">${icon("wallet", "h-4 w-4 text-primary")} ${t(lang, "landing.ledger.title")}</span>
+<span class="badge badge-primary badge-outline font-mono text-[10px] font-bold">${t(lang, "landing.ledger.free")}</span>
+</div>
+<div>
+<b id="stat-neurons" class="block text-5xl font-extrabold tracking-tight sm:text-6xl">10,000</b>
+<span class="mt-1 block text-sm text-base-content/60">${t(lang, "landing.stat.neurons")}</span>
+</div>
+<div>
+<div class="mb-1.5 flex items-center justify-between text-xs text-base-content/60"><span>${t(lang, "landing.ledger.usage")}</span><span id="stat-usage" class="font-mono font-semibold text-base-content">0%</span></div>
+<progress id="usage-fill" class="progress progress-primary h-2.5 w-full" value="0" max="100"></progress>
+<div class="mt-1.5 text-[11px] text-base-content/45">${t(lang, "landing.ledger.caption")}</div>
+</div>
+<div class="grid grid-cols-2 gap-3">
+<div class="rounded-xl border border-base-300/70 bg-base-200/50 p-3"><div class="text-[10px] font-semibold uppercase tracking-wider text-base-content/45">${t(lang, "landing.stat.freeModels")}</div><div class="mt-1 font-mono text-lg font-bold" id="stat-models">\u2014</div></div>
+<div class="rounded-xl border border-base-300/70 bg-base-200/50 p-3"><div class="text-[10px] font-semibold uppercase tracking-wider text-base-content/45">${t(lang, "landing.stat.accounts")}</div><div class="mt-1 font-mono text-lg font-bold" id="stat-accounts">\u2014</div></div>
+<div class="rounded-xl border border-base-300/70 bg-base-200/50 p-3"><div class="text-[10px] font-semibold uppercase tracking-wider text-base-content/45">${t(lang, "landing.ledger.backend")}</div><div class="mt-1 truncate font-mono text-sm font-bold" id="stat-backend">\u2014</div></div>
+<div class="rounded-xl border border-base-300/70 bg-base-200/50 p-3"><div class="text-[10px] font-semibold uppercase tracking-wider text-base-content/45">${t(lang, "landing.ledger.remaining")}</div><div class="mt-1 font-mono text-lg font-bold" id="stat-remaining">\u2014</div></div>
+</div>
+<p class="text-[11px] leading-relaxed text-base-content/45">${t(lang, "landing.ledger.note")}</p>
+</div>
 </aside>
-</div></section>
+</div>
+</section>
 
-<section class="block" id="models"><div class="wrap">
-<div class="block-head"><div><h2>${t(lang, "landing.catalog.title")}</h2><p id="model-count">${t(lang, "common.loading")}</p></div>
-<div class="toolbar">
-<input id="search" aria-label="${t(lang, "common.search")}" placeholder="${t(lang, "common.search")}" style="width:210px">
-<select id="task-filter" aria-label="${t(lang, "landing.table.task")}"><option value="">${t(lang, "common.allTasks")}</option></select>
-<select id="sort" aria-label="${t(lang, "landing.table.tier")}"><option value="performance">${t(lang, "landing.sort.performance")}</option><option value="price">${t(lang, "landing.sort.price")}</option><option value="context">${t(lang, "landing.sort.context")}</option><option value="updated">${t(lang, "landing.sort.updated")}</option><option value="name">${t(lang, "landing.sort.name")}</option></select>
+<section class="wrap py-12 sm:py-14">
+<div class="mb-6 max-w-2xl">
+<h2 class="text-2xl font-bold tracking-tight sm:text-3xl">${t(lang, "landing.features.title")}</h2>
+<p class="mt-1.5 text-sm text-base-content/60">${t(lang, "landing.features.sub")}</p>
+</div>
+<div class="grid gap-4 md:grid-cols-3">
+<div class="card card-lift border border-base-300/70 bg-base-100 shadow-sm">
+<div class="card-body gap-2 p-5">
+<div class="grid h-10 w-10 place-items-center rounded-xl bg-primary/10 text-primary">${icon("layers", "h-5 w-5")}</div>
+<h3 class="mt-1 text-base font-bold">${t(lang, "landing.cards.vs.title")}</h3>
+<p class="text-sm leading-relaxed text-base-content/65">${t(lang, "landing.cards.vs.body")}</p>
+<a class="link link-primary mt-1 text-sm font-semibold" href="/docs/workers-ai-vs-ai-gateway?lang=${lang}">${t(lang, "landing.cards.vs.link")}</a>
 </div></div>
-<div class="table-wrap models-table"><table><thead><tr><th>#</th><th>${t(lang, "landing.table.model")}</th><th>${t(lang, "landing.table.task")}</th><th>${t(lang, "landing.table.context")}</th><th>${t(lang, "landing.table.caps")}</th><th>${t(lang, "landing.table.price")}</th><th>${t(lang, "landing.table.daily")}</th><th>${t(lang, "landing.table.tier")}</th></tr></thead><tbody id="model-rows"><tr><td colspan="8" style="padding:24px" class="muted">${t(lang, "common.loading")}</td></tr></tbody></table></div>
-<p class="tiny" style="margin-top:10px">${t(lang, "landing.footnote")}</p>
-<p class="tiny">${t(lang, "landing.paidNote")}</p>
-</div></section>
+<div class="card card-lift border border-base-300/70 bg-base-100 shadow-sm">
+<div class="card-body gap-2 p-5">
+<div class="grid h-10 w-10 place-items-center rounded-xl bg-primary/10 text-primary">${icon("code", "h-5 w-5")}</div>
+<h3 class="mt-1 text-base font-bold">${t(lang, "landing.cards.api.title")}</h3>
+<p class="text-sm leading-relaxed text-base-content/65">${t(lang, "landing.cards.api.body")}</p>
+<a class="link link-primary mt-1 text-sm font-semibold" href="/docs/api?lang=${lang}">${t(lang, "landing.cards.api.link")}</a>
+</div></div>
+<div class="card card-lift border border-base-300/70 bg-base-100 shadow-sm">
+<div class="card-body gap-2 p-5">
+<div class="grid h-10 w-10 place-items-center rounded-xl bg-primary/10 text-primary">${icon("shield", "h-5 w-5")}</div>
+<h3 class="mt-1 text-base font-bold">${t(lang, "landing.cards.quota.title")}</h3>
+<p class="text-sm leading-relaxed text-base-content/65">${t(lang, "landing.cards.quota.body")}</p>
+<a class="link link-primary mt-1 text-sm font-semibold" href="/docs/free-tier?lang=${lang}">${t(lang, "landing.cards.quota.link")}</a>
+</div></div>
+</div>
+</section>
 
-<section class="block"><div class="wrap"><div class="cards">
-<div class="card"><h3>${t(lang, "landing.cards.vs.title")}</h3><p>${t(lang, "landing.cards.vs.body")}</p><a href="/docs/workers-ai-vs-ai-gateway?lang=${lang}">${t(lang, "landing.cards.vs.link")}</a></div>
-<div class="card"><h3>${t(lang, "landing.cards.api.title")}</h3><p>${t(lang, "landing.cards.api.body")}</p><a href="/docs/api?lang=${lang}">${t(lang, "landing.cards.api.link")}</a></div>
-<div class="card"><h3>${t(lang, "landing.cards.quota.title")}</h3><p>${t(lang, "landing.cards.quota.body")}</p><a href="/docs/free-tier?lang=${lang}">${t(lang, "landing.cards.quota.link")}</a></div>
-</div></div></section>
+<section class="wrap py-6 sm:py-10" id="models">
+<div class="mb-5 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+<div>
+<h2 class="text-2xl font-bold tracking-tight sm:text-3xl">${t(lang, "landing.catalog.title")}</h2>
+<p id="model-count" class="mt-1 text-sm text-base-content/60">${t(lang, "common.loading")}</p>
+</div>
+<div class="flex flex-wrap items-center gap-2">
+<label class="input input-bordered input-sm flex w-full items-center gap-2 sm:w-56">${icon("search", "h-4 w-4 opacity-50")}<input id="search" class="grow" placeholder="${t(lang, "common.search")}" aria-label="${t(lang, "common.search")}"/></label>
+<select id="task-filter" class="select select-bordered select-sm w-auto" aria-label="${t(lang, "landing.table.task")}"><option value="">${t(lang, "common.allTasks")}</option></select>
+<select id="sort" class="select select-bordered select-sm w-auto" aria-label="${t(lang, "landing.table.tier")}">
+<option value="performance">${t(lang, "landing.sort.performance")}</option>
+<option value="price">${t(lang, "landing.sort.price")}</option>
+<option value="context">${t(lang, "landing.sort.context")}</option>
+<option value="updated">${t(lang, "landing.sort.updated")}</option>
+<option value="name">${t(lang, "landing.sort.name")}</option>
+</select>
+</div>
+</div>
+<div id="cap-chips" class="mb-4 flex flex-wrap gap-2"></div>
+<div class="overflow-hidden rounded-2xl border border-base-300/70 bg-base-100 shadow-xl shadow-primary/5">
+<div class="overflow-x-auto">
+<table class="table table-sm">
+<thead><tr class="border-base-300/70 bg-base-200/60 text-[11px] uppercase tracking-wider text-base-content/50">
+<th class="w-12">#</th><th>${t(lang, "landing.table.model")}</th><th>${t(lang, "landing.table.task")}</th><th>${t(lang, "landing.table.context")}</th><th>${t(lang, "landing.table.caps")}</th><th>${t(lang, "landing.table.price")}</th><th>${t(lang, "landing.table.daily")}</th><th>${t(lang, "landing.table.tier")}</th>
+</tr></thead>
+<tbody id="model-rows">
+${Array.from({ length: 5 }).map(() => '<tr><td colspan="8" class="py-3"><div class="skeleton h-8 w-full"></div></td></tr>').join("")}
+</tbody>
+</table>
+</div>
+</div>
+<p class="mt-3 text-xs leading-relaxed text-base-content/50">${t(lang, "landing.footnote")}</p>
+<p class="mt-1.5 text-xs leading-relaxed text-base-content/50">${t(lang, "landing.paidNote")}</p>
+</section>
 </main>
-<dialog id="model-dialog"><div class="dlg-head" id="dlg-head"></div><div class="dlg-body" id="dlg-body"></div></dialog>
-<footer><div class="wrap">${t(lang, "landing.footer")}</div></footer>`;
+<dialog id="model-dialog" class="modal modal-bottom sm:modal-middle">
+<div class="modal-box max-w-2xl border border-primary/20 bg-base-100 p-0">
+<div id="dlg-head" class="flex items-start gap-3 border-b border-base-300/70 p-5"></div>
+<div id="dlg-body" class="max-h-[65vh] overflow-y-auto p-5"></div>
+</div>
+<form method="dialog" class="modal-backdrop"><button>close</button></form>
+</dialog>
+<footer class="border-t border-base-300/70 bg-base-100/50 py-8 text-center text-xs text-base-content/50"><div class="wrap">${t(lang, "landing.footer")}</div></footer>`;
   return shell({
     title: t(lang, "landing.title"),
     description: t(lang, "landing.metaDesc"),
@@ -10875,31 +11038,47 @@ async function handleLandingPage(request) {
   });
 }
 var ADMIN_LOGIN_SCRIPT = `
-$('#login-form').addEventListener('submit',async(e)=>{e.preventDefault();try{await api('/api/auth/login',{method:'POST',body:JSON.stringify({password:$('#password').value})});location.reload()}catch(err){const m=$('#login-msg');m.textContent=err.message;m.className='msg show err'}});
+$('#login-form').addEventListener('submit',async(e)=>{e.preventDefault();const btn=e.target.querySelector('button[type=submit]');const old=btn.innerHTML;btn.disabled=true;btn.innerHTML='<span class="loading loading-spinner loading-sm"></span>'+esc(T('common.loading'));try{await api('/api/auth/login',{method:'POST',body:JSON.stringify({password:$('#password').value})});location.reload()}catch(err){const m=$('#login-msg');m.textContent=err.message;m.className='alert alert-error alert-slot show text-sm';btn.disabled=false;btn.innerHTML=old}});
 `;
 var ADMIN_SCRIPT = `
-const state={overview:null,catalog:null,tab:'overview'};
+const state={overview:null,catalog:null,tab:'overview',loaded:{overview:false,models:false,accounts:false,keys:false,settings:false}};
 async function boot(){
   if(!window.__AUTHENTICATED__)return;
   $('#logout').addEventListener('click',async()=>{await api('/api/auth/logout',{method:'POST'});location.reload()});
-  $$('.side button[data-tab]').forEach(b=>b.addEventListener('click',()=>switchTab(b.dataset.tab)));
   bindOverview();bindModels();bindAccounts();bindKeys();bindSettings();
-  await Promise.all([loadOverview(),loadModels()]);
+  const hash=(location.hash||'').replace('#','');
+  if(['overview','models','accounts','keys','settings'].includes(hash))switchTab(hash);
+  else switchTab('overview');
 }
-function switchTab(tab){state.tab=tab;$$('.side button').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));$$('.tab').forEach(t=>t.classList.toggle('active',t.id==='tab-'+tab));if(tab==='usage')loadOverview();if(tab==='models')loadModels();if(tab==='accounts')loadAccounts();if(tab==='keys')loadKeys();if(tab==='settings')loadSettings()}
+function switchTab(tab){
+  state.tab=tab;
+  $$('[data-tab]').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));
+  $$('.tab-panel').forEach(t=>t.classList.toggle('active',t.id==='tab-'+tab));
+  try{history.replaceState(null,'','#'+tab)}catch(e){}
+  if(tab==='overview')loadOverview();if(tab==='models')loadModels();if(tab==='accounts')loadAccounts();if(tab==='keys')loadKeys();if(tab==='settings')loadSettings();
+}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(b)switchTab(b.dataset.tab)});
 async function loadOverview(){
-  try{const d=await api('/api/admin/overview');state.overview=d;const u=d.usage;
-    $('#kpi-used').textContent=nf(u.totalNeuronsToday);$('#kpi-limit').textContent=nf(u.totalLimit);$('#kpi-remaining').textContent=nf(u.remainingNeurons);$('#kpi-accounts').textContent=nf(u.totalAccounts);
-    $('#usage-pct').textContent=(u.usagePercentage||0)+'%';$('#usage-bar').style.width=Math.min(100,u.usagePercentage||0)+'%';
-    $('#usage-note').textContent=T('admin.quota.note',{used:nf(u.totalNeuronsToday),reserved:nf(u.reservedNeurons),cloud:nf(u.cloudNeuronsToday),backend:u.quotaBackend});
-    $('#account-usage').innerHTML=(u.accounts||[]).map(a=>'<li><span>'+esc(a.name)+'<br><span class="tiny mono">'+esc(a.accountId)+'</span></span><span class="price">'+nf(a.used)+' / '+nf(a.limit)+(a.error?' <span class="badge paid">error</span>':'')+'</span></li>').join('')||'<li class="muted">'+esc(T('admin.noAccounts'))+'</li>';
-    $('#model-usage').innerHTML=(u.modelsToday||[]).slice(0,8).map(m=>'<li><span class="mono small">'+esc(m.model)+'</span><span class="price">'+nf(m.neurons)+' n</span></li>').join('')||'<li class="muted">'+esc(T('admin.noUsage'))+'</li>';
-    $('#env-info').innerHTML='<dt>'+T('admin.env.version')+'</dt><dd>'+esc(d.version)+'</dd><dt>'+T('admin.env.kv')+'</dt><dd>'+(d.environment.kv?T('common.bound'):T('common.missing'))+'</dd><dt>'+T('admin.env.quota')+'</dt><dd>'+esc(d.environment.quota)+'</dd><dt>'+T('admin.env.maxDaily')+'</dt><dd>'+nf(d.environment.maxDailyNeurons)+'</dd><dt>'+T('admin.env.adminPassword')+'</dt><dd>'+(d.environment.adminPassword?T('common.set'):T('common.missing'))+'</dd>';
-  }catch(e){location.reload()}
+  if(state.loaded.overview)return;
+  try{const d=await api('/api/admin/overview');state.overview=d;state.loaded.overview=true;renderOverview(d)}catch(e){if(/Unauthorized|401/.test(e.message))location.reload();else toast(e.message,false)}
 }
-function bindOverview(){$('#refresh-usage').addEventListener('click',async(e)=>{const btn=e.target;btn.disabled=true;btn.textContent=T('common.refreshing');try{const d=await api('/api/admin/usage?force=1');$('#usage-note').textContent=T('admin.quota.refreshed',{local:nf(d.totalNeuronsToday),cloud:nf(d.cloudNeuronsToday)});await loadOverview()}catch(err){alert(err.message)}finally{btn.disabled=false;btn.textContent=T('admin.quota.refresh')}})}
+function renderOverview(d){
+  const u=d.usage;
+  $('#kpi-used').textContent=nf(u.totalNeuronsToday);$('#kpi-limit').textContent=nf(u.totalLimit);$('#kpi-remaining').textContent=nf(u.remainingNeurons);$('#kpi-accounts').textContent=nf(u.totalAccounts);
+  $('#usage-pct').textContent=(u.usagePercentage||0)+'%';$('#usage-bar').value=Math.min(100,u.usagePercentage||0);
+  $('#usage-note').textContent=T('admin.quota.note',{used:nf(u.totalNeuronsToday),reserved:nf(u.reservedNeurons),cloud:nf(u.cloudNeuronsToday),backend:u.quotaBackend});
+  $('#account-usage').innerHTML=(u.accounts||[]).map(a=>{const pct=a.limit?Math.min(100,Math.round(a.used/a.limit*100)):0;return '<li class="space-y-2 py-3"><div class="flex items-center justify-between gap-3 text-sm"><div class="min-w-0"><div class="truncate font-medium">'+esc(a.name)+'</div><div class="truncate font-mono text-[11px] text-base-content/45">'+esc(a.accountId)+'</div></div><div class="text-right font-mono text-xs"><span class="font-semibold">'+nf(a.used)+'</span> / '+nf(a.limit)+(a.error?' <span class="badge badge-error badge-outline badge-sm">error</span>':'')+'</div></div><progress class="progress progress-primary h-1.5 w-full" value="'+pct+'" max="100"></progress></li>'}).join('')||'<li class="py-6 text-center text-sm text-base-content/50">'+esc(T('admin.noAccounts'))+'</li>';
+  $('#model-usage').innerHTML=(u.modelsToday||[]).slice(0,8).map(m=>'<li class="flex items-center justify-between gap-3 border-b border-base-300/60 py-2.5 text-sm last:border-0"><span class="truncate font-mono text-xs">'+esc(m.model)+'</span><span class="shrink-0 font-mono text-xs font-semibold">'+nf(m.neurons)+' n</span></li>').join('')||'<li class="py-6 text-center text-sm text-base-content/50">'+esc(T('admin.noUsage'))+'</li>';
+  $('#env-info').innerHTML='<div class="flex items-center justify-between gap-3 py-2"><dt class="text-xs text-base-content/55">'+T('admin.env.version')+'</dt><dd class="font-mono text-xs font-semibold">'+esc(d.version)+'</dd></div><div class="flex items-center justify-between gap-3 py-2"><dt class="text-xs text-base-content/55">'+T('admin.env.kv')+'</dt><dd class="text-xs font-semibold '+(d.environment.kv?'text-success':'text-error')+'">'+(d.environment.kv?T('common.bound'):T('common.missing'))+'</dd></div><div class="flex items-center justify-between gap-3 py-2"><dt class="text-xs text-base-content/55">'+T('admin.env.quota')+'</dt><dd class="font-mono text-xs font-semibold">'+esc(d.environment.quota)+'</dd></div><div class="flex items-center justify-between gap-3 py-2"><dt class="text-xs text-base-content/55">'+T('admin.env.maxDaily')+'</dt><dd class="font-mono text-xs font-semibold">'+nf(d.environment.maxDailyNeurons)+'</dd></div><div class="flex items-center justify-between gap-3 py-2"><dt class="text-xs text-base-content/55">'+T('admin.env.adminPassword')+'</dt><dd class="text-xs font-semibold '+(d.environment.adminPassword?'text-success':'text-error')+'">'+(d.environment.adminPassword?T('common.set'):T('common.missing'))+'</dd></div>';
+  const hist=u.history||[];
+  const max=Math.max(1,...hist.map(h=>h.neurons||0));
+  $('#history-bars').innerHTML=hist.length?hist.map(h=>{const pct=Math.max(4,Math.round((h.neurons||0)/max*100));return '<div class="flex flex-1 flex-col items-center gap-2" title="'+esc(h.date)+' \xB7 '+nf(h.neurons)+' n"><div class="flex h-24 w-full items-end justify-center"><div class="w-full max-w-9 rounded-t-lg bg-gradient-to-t from-primary/35 to-primary transition-all duration-500" style="height:'+pct+'%"></div></div><span class="font-mono text-[10px] text-base-content/45">'+esc(String(h.date||'').slice(5))+'</span></div>'}).join(''):'<div class="flex h-28 w-full items-center justify-center text-sm text-base-content/50">'+esc(T('admin.overview.historyEmpty'))+'</div>';
+}
+function bindOverview(){
+  $('#refresh-usage').addEventListener('click',async(e)=>{const btn=e.currentTarget;const old=btn.innerHTML;btn.disabled=true;btn.innerHTML='<span class="loading loading-spinner loading-xs"></span>'+esc(T('common.refreshing'));try{const d=await api('/api/admin/usage?force=1');toast(T('admin.quota.refreshed',{local:nf(d.totalNeuronsToday),cloud:nf(d.cloudNeuronsToday)}));state.loaded.overview=false;await loadOverview()}catch(err){toast(err.message,false)}finally{btn.disabled=false;btn.innerHTML=old}});
+}
 async function loadModels(){
-  try{const cat=await api('/api/admin/catalog');state.catalog=cat;
+  try{const cat=await api('/api/admin/catalog');state.catalog=cat;state.loaded.models=true;
     $('#catalog-meta').textContent=T('admin.models.source',{source:cat.meta.source||'?',free:cat.meta.free_models||0,paid:cat.meta.paid_models||0,deprecated:cat.meta.deprecated_models||0,time:new Date(cat.meta.fetched_at).toLocaleString()});
     $('#catalog-coverage').textContent=T('admin.models.coverage',{partner:cat.meta.partner_models||0,authors:Object.keys(cat.meta.authors||{}).length,tasks:Object.keys(cat.meta.tasks||{}).length});
     const tasks=[...new Set(cat.data.map(m=>m.task))].sort();
@@ -10911,135 +11090,270 @@ function renderAdminModels(){
   const cat=state.catalog;if(!cat)return;const q=($('#model-search').value||'').toLowerCase();const task=$('#model-task').value;const paid=$('#model-paid').checked;
   let models=cat.data.filter(m=>(!task||m.task===task)&&(paid||m.free)&&(!q||(m.id+' '+m.name+' '+m.description).toLowerCase().includes(q)));
   models=models.map((m,i)=>({...m,performance:{...(m.performance||{}),rank:i+1}}));
-  $('#admin-model-rows').innerHTML=models.map(m=>{
-    const t=m.performance||{};
-    return '<tr><td><span class="rank">'+(t.rank||'\u2014')+'</span></td><td><div class="model-name">'+esc(m.name)+'</div><div class="model-id">'+esc(m.id)+'</div>'+(m.requires_paid?'<span class="badge paid">'+esc(T('common.paidOnly'))+'</span>':'')+(m.deprecated?'<span class="badge paid">'+esc(T('common.deprecated'))+'</span>':'')+'</td>'+
-    '<td data-label="'+esc(T('landing.table.task'))+'"><span class="badge">'+esc(taskLabel(m.task))+'</span></td><td data-label="'+esc(T('landing.table.context'))+'" class="nowrap">'+(m.context_window?nf(m.context_window):'\u2014')+'</td><td data-label="'+esc(T('landing.table.caps'))+'">'+caps(m).map(x=>'<span class="badge">'+esc(x)+'</span>').join('')+'</td>'+
-    '<td data-label="'+esc(T('landing.table.price'))+'" class="price">'+esc(priceOf(m))+'</td><td data-label="'+esc(T('landing.table.neurons'))+'" class="nowrap">'+nf(m.pricing?.tokens?.output_neurons_per_million)+' n/M</td><td data-label="'+esc(T('landing.table.tier'))+'"><span class="tier '+tier(m)+'">'+tier(m)+'</span> '+(t.score??'\u2014')+'</td></tr>';
-  }).join('')||'<tr><td colspan="8" class="muted" style="padding:20px">'+esc(T('admin.models.noMatch'))+'</td></tr>';
+  $('#admin-model-rows').innerHTML=models.map((m,i)=>{
+    const t=m.performance||{};const tier=tierOf(m);
+    return '<tr class="model-row fade-up" style="animation-delay:'+Math.min(i*14,220)+'ms"><td><span class="badge badge-ghost badge-sm font-mono">'+(t.rank||'\u2014')+'</span></td><td><div class="font-semibold leading-tight">'+esc(m.name)+'</div><div class="font-mono text-[11px] text-base-content/50">'+esc(m.id)+'</div>'+(m.requires_paid?'<span class="badge badge-warning badge-outline badge-sm mt-1">'+esc(T('common.paidOnly'))+'</span>':'')+(m.deprecated?'<span class="badge badge-warning badge-outline badge-sm mt-1">'+esc(T('common.deprecated'))+'</span>':'')+'</td>'+
+    '<td><span class="badge badge-outline badge-sm whitespace-nowrap border-base-300">'+esc(taskLabel(m.task))+'</span></td><td class="whitespace-nowrap font-mono text-xs">'+(m.context_window?nf(m.context_window):'\u2014')+'</td><td><div class="flex max-w-xs flex-wrap gap-1">'+caps(m).map(capBadge).join('')+'</div></td>'+
+    '<td class="font-mono text-xs">'+esc(priceOf(m))+'</td><td class="whitespace-nowrap font-mono text-xs">'+(m.pricing?.tokens?.output_neurons_per_million?nf(m.pricing.tokens.output_neurons_per_million)+' n/M':'\u2014')+'</td><td class="whitespace-nowrap">'+tierBadge(tier)+' <span class="font-mono text-[11px] text-base-content/50">'+(t.score??'\u2014')+'</span></td></tr>';
+  }).join('')||'<tr><td colspan="8" class="py-10 text-center text-sm text-base-content/50">'+esc(T('admin.models.noMatch'))+'</td></tr>';
   $('#admin-model-count').textContent=T('admin.models.count',{n:models.length});
 }
 function bindModels(){
   ['#model-search','#model-task','#model-paid'].forEach(s=>$(s)?.addEventListener('input',renderAdminModels));
-  $('#refresh-catalog').addEventListener('click',async(e)=>{const btn=e.target;btn.disabled=true;btn.textContent=T('common.refreshing');try{state.catalog=await api('/api/admin/catalog/refresh',{method:'POST'});renderAdminModels();$('#catalog-meta').textContent=T('admin.models.source',{source:state.catalog.meta.source,free:state.catalog.meta.free_models||0,paid:state.catalog.meta.paid_models||0,deprecated:state.catalog.meta.deprecated_models||0,time:new Date(state.catalog.meta.fetched_at).toLocaleString()});$('#catalog-coverage').textContent=T('admin.models.coverage',{partner:state.catalog.meta.partner_models||0,authors:Object.keys(state.catalog.meta.authors||{}).length,tasks:Object.keys(state.catalog.meta.tasks||{}).length})}catch(err){alert(err.message)}finally{btn.disabled=false;btn.textContent=T('admin.models.refresh')}});
+  $('#refresh-catalog').addEventListener('click',async(e)=>{const btn=e.currentTarget;const old=btn.innerHTML;btn.disabled=true;btn.innerHTML='<span class="loading loading-spinner loading-xs"></span>'+esc(T('common.refreshing'));try{state.catalog=await api('/api/admin/catalog/refresh',{method:'POST'});renderAdminModels();$('#catalog-meta').textContent=T('admin.models.source',{source:state.catalog.meta.source,free:state.catalog.meta.free_models||0,paid:state.catalog.meta.paid_models||0,deprecated:state.catalog.meta.deprecated_models||0,time:new Date(state.catalog.meta.fetched_at).toLocaleString()});$('#catalog-coverage').textContent=T('admin.models.coverage',{partner:state.catalog.meta.partner_models||0,authors:Object.keys(state.catalog.meta.authors||{}).length,tasks:Object.keys(state.catalog.meta.tasks||{}).length});toast(T('common.refreshing'))}catch(err){toast(err.message,false)}finally{btn.disabled=false;btn.innerHTML=old}});
 }
 async function loadAccounts(){
-  try{const d=await api('/api/admin/accounts');$('#account-rows').innerHTML=d.accounts.map(a=>'<tr><td><div class="model-name">'+esc(a.name)+'</div><div class="model-id">'+esc(a.accountId)+'</div></td><td class="mono tiny">'+esc(a.tokenPreview)+'</td><td><span class="badge '+(a.status==='active'?'':'paid')+'">'+esc(a.status==='active'?T('common.active'):T('common.disabled'))+'</span></td><td>'+new Date(a.createdAt).toLocaleDateString()+'</td><td class="row-actions"><button class="btn sm" data-toggle-account="'+esc(a.id)+'" data-status="'+(a.status==='active'?'disabled':'active')+'">'+(a.status==='active'?T('common.disable'):T('common.enable'))+'</button><button class="btn sm danger" data-del-account="'+esc(a.id)+'">'+T('common.delete')+'</button></td></tr>').join('')||'<tr><td colspan="5" class="muted" style="padding:20px">'+esc(T('admin.accounts.noAccounts'))+'</td></tr>';
-    $$('[data-del-account]').forEach(b=>b.onclick=async()=>{if(!confirm(T('admin.accounts.confirm')))return;await api('/api/admin/accounts/'+encodeURIComponent(b.dataset.delAccount),{method:'DELETE'});loadAccounts();loadOverview()});
-    $$('[data-toggle-account]').forEach(b=>b.onclick=async()=>{await api('/api/admin/accounts/'+encodeURIComponent(b.dataset.toggleAccount),{method:'PATCH',body:JSON.stringify({status:b.dataset.status})});loadAccounts()});
-  }catch(e){alert(e.message)}
+  try{const d=await api('/api/admin/accounts');state.loaded.accounts=true;
+    $('#account-rows').innerHTML=d.accounts.map(a=>'<tr><td><div class="font-semibold">'+esc(a.name)+'</div><div class="font-mono text-[11px] text-base-content/50">'+esc(a.accountId)+'</div></td><td class="font-mono text-xs">'+esc(a.tokenPreview)+'</td><td><span class="badge badge-sm '+(a.status==='active'?'badge-success badge-outline':'badge-ghost')+'">'+esc(a.status==='active'?T('common.active'):T('common.disabled'))+'</span></td><td class="text-xs">'+new Date(a.createdAt).toLocaleDateString()+'</td><td><div class="flex gap-1.5"><button class="btn btn-xs btn-ghost gap-1" data-toggle-account="'+esc(a.id)+'" data-status="'+(a.status==='active'?'disabled':'active')+'">'+icon('power','h-3 w-3')+esc(a.status==='active'?T('common.disable'):T('common.enable'))+'</button><button class="btn btn-xs btn-ghost gap-1 text-error" data-del-account="'+esc(a.id)+'">'+icon('trash','h-3 w-3')+esc(T('common.delete'))+'</button></div></td></tr>').join('')||'<tr><td colspan="5" class="py-10 text-center text-sm text-base-content/50">'+esc(T('admin.accounts.noAccounts'))+'</td></tr>';
+    $$('[data-del-account]').forEach(b=>b.onclick=async()=>{if(!confirm(T('admin.accounts.confirm')))return;try{await api('/api/admin/accounts/'+encodeURIComponent(b.dataset.delAccount),{method:'DELETE'});toast(T('common.delete'));loadAccounts();state.loaded.overview=false;loadOverview()}catch(err){toast(err.message,false)}});
+    $$('[data-toggle-account]').forEach(b=>b.onclick=async()=>{try{await api('/api/admin/accounts/'+encodeURIComponent(b.dataset.toggleAccount),{method:'PATCH',body:JSON.stringify({status:b.dataset.status})});loadAccounts()}catch(err){toast(err.message,false)}});
+  }catch(e){toast(e.message,false)}
 }
 function bindAccounts(){
-  $('#account-form').addEventListener('submit',async(e)=>{e.preventDefault();const f=new FormData(e.target);try{await api('/api/admin/accounts',{method:'POST',body:JSON.stringify({name:f.get('name'),accountId:f.get('accountId'),apiToken:f.get('apiToken')})});setMsg($('#account-msg'),T('admin.accounts.added'),true);e.target.reset();loadAccounts();loadOverview()}catch(err){setMsg($('#account-msg'),err.message,false)}});
-  $('#test-account').addEventListener('click',async()=>{const f=new FormData($('#account-form'));try{const d=await api('/api/admin/accounts/test',{method:'POST',body:JSON.stringify({accountId:f.get('accountId'),apiToken:f.get('apiToken')})});setMsg($('#account-msg'),d.ok?T('admin.accounts.tokenWorks',{n:d.models}):(d.error||'Token failed'),d.ok)}catch(err){setMsg($('#account-msg'),err.message,false)}});
+  $('#account-form').addEventListener('submit',async(e)=>{e.preventDefault();const f=new FormData(e.target);const btn=e.target.querySelector('button[type=submit]');const old=btn.innerHTML;btn.disabled=true;btn.innerHTML='<span class="loading loading-spinner loading-xs"></span>'+esc(T('admin.accounts.adding'));try{await api('/api/admin/accounts',{method:'POST',body:JSON.stringify({name:f.get('name'),accountId:f.get('accountId'),apiToken:f.get('apiToken')})});setMsg($('#account-msg'),T('admin.accounts.added'),true);e.target.reset();loadAccounts();state.loaded.overview=false;loadOverview()}catch(err){setMsg($('#account-msg'),err.message,false)}finally{btn.disabled=false;btn.innerHTML=old}});
+  $('#test-account').addEventListener('click',async(e)=>{const btn=e.currentTarget;const old=btn.innerHTML;const f=new FormData($('#account-form'));btn.disabled=true;btn.innerHTML='<span class="loading loading-spinner loading-xs"></span>'+esc(T('admin.accounts.testing'));try{const d=await api('/api/admin/accounts/test',{method:'POST',body:JSON.stringify({accountId:f.get('accountId'),apiToken:f.get('apiToken')})});setMsg($('#account-msg'),d.ok?T('admin.accounts.tokenWorks',{n:d.models}):(d.error||'Token failed'),d.ok)}catch(err){setMsg($('#account-msg'),err.message,false)}finally{btn.disabled=false;btn.innerHTML=old}});
 }
 async function loadKeys(){
-  try{const d=await api('/api/admin/keys');$('#key-rows').innerHTML=d.keys.map(k=>'<tr><td><div class="model-name">'+esc(k.name)+'</div><div class="model-id">'+esc(k.prefix)+'\u2026'+esc(k.last4)+'</div></td><td><span class="badge '+(k.enabled?'':'paid')+'">'+(k.enabled?T('common.active'):T('common.disabled'))+'</span></td><td class="tiny">'+(k.lastUsedAt?new Date(k.lastUsedAt).toLocaleString():T('common.never'))+'</td><td>'+new Date(k.createdAt).toLocaleDateString()+'</td><td class="row-actions"><button class="btn sm" data-toggle-key="'+esc(k.id)+'" data-enabled="'+(!k.enabled)+'">'+(k.enabled?T('common.disable'):T('common.enable'))+'</button><button class="btn sm danger" data-del-key="'+esc(k.id)+'">'+T('common.delete')+'</button></td></tr>').join('')||'<tr><td colspan="5" class="muted" style="padding:20px">'+esc(T('admin.keys.noKeys'))+'</td></tr>';
-    $$('[data-del-key]').forEach(b=>b.onclick=async()=>{if(!confirm(T('admin.keys.confirm')))return;await api('/api/admin/keys/'+encodeURIComponent(b.dataset.delKey),{method:'DELETE'});loadKeys()});
-    $$('[data-toggle-key]').forEach(b=>b.onclick=async()=>{await api('/api/admin/keys/'+encodeURIComponent(b.dataset.toggleKey),{method:'PATCH',body:JSON.stringify({enabled:b.dataset.enabled==='true'})});loadKeys()});
-  }catch(e){alert(e.message)}
+  try{const d=await api('/api/admin/keys');state.loaded.keys=true;
+    $('#key-rows').innerHTML=d.keys.map(k=>'<tr><td><div class="font-semibold">'+esc(k.name)+'</div><div class="font-mono text-[11px] text-base-content/50">'+esc(k.prefix)+'\u2026'+esc(k.last4)+'</div></td><td><span class="badge badge-sm '+(k.enabled?'badge-success badge-outline':'badge-ghost')+'">'+(k.enabled?T('common.active'):T('common.disabled'))+'</span></td><td class="text-xs">'+(k.lastUsedAt?new Date(k.lastUsedAt).toLocaleString():T('common.never'))+'</td><td class="text-xs">'+new Date(k.createdAt).toLocaleDateString()+'</td><td><div class="flex gap-1.5"><button class="btn btn-xs btn-ghost gap-1" data-toggle-key="'+esc(k.id)+'" data-enabled="'+(!k.enabled)+'">'+icon('power','h-3 w-3')+esc(k.enabled?T('common.disable'):T('common.enable'))+'</button><button class="btn btn-xs btn-ghost gap-1 text-error" data-del-key="'+esc(k.id)+'">'+icon('trash','h-3 w-3')+esc(T('common.delete'))+'</button></div></td></tr>').join('')||'<tr><td colspan="5" class="py-10 text-center text-sm text-base-content/50">'+esc(T('admin.keys.noKeys'))+'</td></tr>';
+    $$('[data-del-key]').forEach(b=>b.onclick=async()=>{if(!confirm(T('admin.keys.confirm')))return;try{await api('/api/admin/keys/'+encodeURIComponent(b.dataset.delKey),{method:'DELETE'});toast(T('common.delete'));loadKeys()}catch(err){toast(err.message,false)}});
+    $$('[data-toggle-key]').forEach(b=>b.onclick=async()=>{try{await api('/api/admin/keys/'+encodeURIComponent(b.dataset.toggleKey),{method:'PATCH',body:JSON.stringify({enabled:b.dataset.enabled==='true'})});loadKeys()}catch(err){toast(err.message,false)}});
+  }catch(e){toast(e.message,false)}
 }
 function bindKeys(){
-  $('#key-form').addEventListener('submit',async(e)=>{e.preventDefault();const f=new FormData(e.target);try{const d=await api('/api/admin/keys',{method:'POST',body:JSON.stringify({name:f.get('name')})});e.target.reset();$('#new-key').style.display='block';$('#new-key-value').textContent=d.plaintext;setMsg($('#key-msg'),T('admin.keys.created'),true);loadKeys()}catch(err){setMsg($('#key-msg'),err.message,false)}});
-  $('#copy-key').addEventListener('click',async()=>{await copyText($('#new-key-value').textContent);$('#copy-key').textContent=T('common.copied');setTimeout(()=>$('#copy-key').textContent=T('common.copy'),1200)});
+  $('#key-form').addEventListener('submit',async(e)=>{e.preventDefault();const f=new FormData(e.target);const btn=e.target.querySelector('button[type=submit]');const old=btn.innerHTML;btn.disabled=true;btn.innerHTML='<span class="loading loading-spinner loading-xs"></span>'+esc(T('admin.keys.creating'));try{const d=await api('/api/admin/keys',{method:'POST',body:JSON.stringify({name:f.get('name')})});e.target.reset();const box=$('#new-key');box.classList.remove('hidden');$('#new-key-value').textContent=d.plaintext;setMsg($('#key-msg'),T('admin.keys.created'),true);loadKeys()}catch(err){setMsg($('#key-msg'),err.message,false)}finally{btn.disabled=false;btn.innerHTML=old}});
+  $('#copy-key').addEventListener('click',async(e)=>{try{await copyText($('#new-key-value').textContent);e.currentTarget.textContent=T('common.copied');setTimeout(()=>{const b=$('#copy-key');if(b)b.textContent=T('common.copy')},1200);toast(T('common.copied'))}catch{}});
 }
 async function loadSettings(){
-  try{const d=await api('/api/admin/settings');const s=d.settings;
-    $('#gateway-id').value=s.gatewayId||'';$('#allow-public').checked=!!s.allowPublic;$('#daily-neurons').value=s.dailyNeurons||10000;$('#default-max').value=s.defaultMaxOutputTokens||1024;
+  try{const d=await api('/api/admin/settings');const s=d.settings;state.loaded.settings=true;
+    $('#gateway-id').value=s.gatewayId||'';$('#gateway-skip-cache').checked=!!s.gatewaySkipCache;$('#allow-public').checked=!!s.allowPublic;$('#daily-neurons').value=s.dailyNeurons||10000;$('#default-max').value=s.defaultMaxOutputTokens||1024;$('#quota-enforcement').value=s.quotaEnforcement||'advisory';
     $('#aliases').value=JSON.stringify(s.aliases||{},null,2);$('#benchmarks').value=JSON.stringify(s.benchmarks||{},null,2);
-  }catch(e){alert(e.message)}
+  }catch(e){toast(e.message,false)}
 }
 function bindSettings(){
   $('#settings-form').addEventListener('submit',async(e)=>{e.preventDefault();
     let aliases,benchmarks;try{aliases=JSON.parse($('#aliases').value||'{}');benchmarks=JSON.parse($('#benchmarks').value||'{}')}catch(err){setMsg($('#settings-msg'),T('admin.settings.invalidJson',{error:err.message}),false);return}
-    try{await api('/api/admin/settings',{method:'PUT',body:JSON.stringify({gatewayId:$('#gateway-id').value,allowPublic:$('#allow-public').checked,dailyNeurons:Number($('#daily-neurons').value),defaultMaxOutputTokens:Number($('#default-max').value),aliases,benchmarks})});setMsg($('#settings-msg'),T('admin.settings.saved'),true);loadOverview()}catch(err){setMsg($('#settings-msg'),err.message,false)}});
+    const btn=e.target.querySelector('button[type=submit]');const old=btn.innerHTML;btn.disabled=true;btn.innerHTML='<span class="loading loading-spinner loading-xs"></span>'+esc(T('admin.settings.saving'));
+    try{await api('/api/admin/settings',{method:'PUT',body:JSON.stringify({gatewayId:$('#gateway-id').value,gatewaySkipCache:$('#gateway-skip-cache').checked,quotaEnforcement:$('#quota-enforcement').value,allowPublic:$('#allow-public').checked,dailyNeurons:Number($('#daily-neurons').value),defaultMaxOutputTokens:Number($('#default-max').value),aliases,benchmarks})});setMsg($('#settings-msg'),T('admin.settings.saved'),true);toast(T('admin.settings.saved'));state.loaded.overview=false;loadOverview()}catch(err){setMsg($('#settings-msg'),err.message,false)}finally{btn.disabled=false;btn.innerHTML=old}});
 }
 boot();
 `;
 function loginBody(lang) {
-  return `<div class="login"><div class="card">
-<div class="brand" style="margin-bottom:18px"><span class="mark">W</span> ${t(lang, "brand.name")}</div>
-<h2 style="font-size:22px;letter-spacing:-.03em;margin:0 0 4px">${t(lang, "admin.login.title")}</h2>
-<p class="sub" style="margin:0 0 18px">${t(lang, "admin.login.sub")}</p>
-<form id="login-form"><label class="field"><span>${t(lang, "admin.login.password")}</span><input type="password" id="password" autocomplete="current-password" required autofocus></label>
-<button class="btn primary" style="width:100%" type="submit">${t(lang, "admin.login.submit")}</button></form>
-<div id="login-msg" class="msg"></div>
-<p class="tiny" style="margin-top:16px"><a href="/?lang=${lang}">${t(lang, "admin.login.back")}</a></p>
-</div></div>`;
+  return `<div class="relative flex min-h-screen items-center justify-center overflow-hidden p-6">
+<div class="pointer-events-none absolute inset-0 -z-0">
+<div class="absolute -top-40 left-1/2 h-[520px] w-[820px] -translate-x-1/2 rounded-full bg-primary/25 blur-3xl"></div>
+<div class="absolute -bottom-48 left-[-10%] h-[420px] w-[520px] rounded-full bg-secondary/20 blur-3xl"></div>
+<div class="hero-grid-bg absolute inset-0"></div>
+</div>
+<div class="card fade-up relative w-full max-w-md border border-primary/20 bg-base-100/85 shadow-2xl shadow-primary/10 backdrop-blur-xl">
+<div class="card-body gap-4 p-7">
+<div class="flex items-center gap-2.5 font-bold tracking-tight"><span class="grid h-10 w-10 place-items-center rounded-xl bg-gradient-to-br from-primary to-secondary text-primary-content shadow-lg shadow-primary/25">${icon("bolt", "h-5 w-5")}</span>${t(lang, "brand.name")}</div>
+<div class="mt-2 flex items-center gap-3">
+<div class="grid h-11 w-11 place-items-center rounded-xl bg-primary/10 text-primary">${icon("lock", "h-5 w-5")}</div>
+<div><h1 class="text-xl font-bold tracking-tight">${t(lang, "admin.login.title")}</h1><p class="text-xs text-base-content/55">${t(lang, "admin.login.sub")}</p></div>
+</div>
+<form id="login-form" class="mt-2 space-y-4">
+<label class="form-control w-full"><div class="label pb-1.5"><span class="label-text text-xs font-semibold text-base-content/60">${t(lang, "admin.login.password")}</span></div>
+<input type="password" id="password" autocomplete="current-password" required autofocus class="input input-bordered w-full" placeholder="\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022"/></label>
+<button class="btn btn-primary w-full gap-2 shadow-md shadow-primary/20" type="submit">${icon("lock", "h-4 w-4")}${t(lang, "admin.login.submit")}</button>
+</form>
+<div id="login-msg" class="alert alert-slot text-sm"></div>
+<a class="link link-hover mt-1 text-center text-xs text-base-content/55" href="/?lang=${lang}">${t(lang, "admin.login.back")}</a>
+</div>
+</div>
+</div>`;
+}
+function tabHeader(lang, titleKey, subKey, extra = "") {
+  return `<div class="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+<div><h1 class="text-2xl font-bold tracking-tight">${t(lang, titleKey)}</h1><p class="mt-1 text-sm text-base-content/60">${t(lang, subKey)}</p></div>
+${extra}
+</div>`;
 }
 function adminBody(lang) {
+  const sidebarItems = [
+    ["overview", "activity", "admin.nav.overview"],
+    ["models", "cpu", "admin.nav.models"],
+    ["accounts", "users", "admin.nav.accounts"],
+    ["keys", "key", "admin.nav.keys"],
+    ["settings", "settings", "admin.nav.settings"]
+  ];
   return `${nav(lang)}
-<div class="app">
-<aside class="side">
-<button data-tab="overview" class="active">${t(lang, "admin.nav.overview")}</button>
-<button data-tab="models">${t(lang, "admin.nav.models")}</button>
-<button data-tab="accounts">${t(lang, "admin.nav.accounts")}</button>
-<button data-tab="keys">${t(lang, "admin.nav.keys")}</button>
-<button data-tab="settings">${t(lang, "admin.nav.settings")}</button>
-<button id="logout" style="margin-top:14px;color:var(--bad)">${t(lang, "admin.nav.logout")}</button>
+<div class="mx-auto flex w-full max-w-[1400px]">
+<aside class="sticky top-16 hidden h-[calc(100vh-4rem)] w-60 shrink-0 flex-col border-r border-base-300/70 bg-base-100/60 p-4 backdrop-blur lg:flex">
+<div class="mb-2 px-3 text-[10px] font-bold uppercase tracking-widest text-base-content/40">${t(lang, "admin.title")}</div>
+<nav class="flex flex-1 flex-col gap-1">
+${sidebarItems.map(([tab, ic, key]) => `<button class="nav-item flex items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm text-base-content/65 transition-colors hover:bg-base-200 hover:text-base-content ${tab === "overview" ? "active" : ""}" data-tab="${tab}">${icon(ic, "h-4 w-4")}<span>${t(lang, key)}</span></button>`).join("\n")}
+</nav>
+<button id="logout" class="mt-2 flex items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm text-error transition-colors hover:bg-error/10">${icon("logout", "h-4 w-4")}<span>${t(lang, "admin.nav.logout")}</span></button>
 </aside>
-<main class="main">
-<section id="tab-overview" class="tab active">
-<h2>${t(lang, "admin.overview.title")}</h2><p class="sub">${t(lang, "admin.overview.sub")}</p>
-<div class="kpis"><div class="kpi"><b id="kpi-used">\u2014</b><span>${t(lang, "admin.kpi.used")}</span></div><div class="kpi"><b id="kpi-limit">\u2014</b><span>${t(lang, "admin.kpi.limit")}</span></div><div class="kpi"><b id="kpi-remaining">\u2014</b><span>${t(lang, "admin.kpi.remaining")}</span></div><div class="kpi"><b id="kpi-accounts">\u2014</b><span>${t(lang, "admin.kpi.accounts")}</span></div></div>
-<div class="split">
-<div class="card"><h3>${t(lang, "admin.quota.title")} <span id="usage-pct" class="muted"></span></h3><div class="usage-bar"><i id="usage-bar"></i></div><p class="tiny" id="usage-note" style="margin-top:10px"></p><button class="btn sm" id="refresh-usage" style="margin-top:10px">${t(lang, "admin.quota.refresh")}</button></div>
-<div class="card"><h3>${t(lang, "admin.env.title")}</h3><dl class="kv" id="env-info"></dl></div>
+<div class="min-w-0 flex-1">
+<div class="flex gap-1.5 overflow-x-auto border-b border-base-300/70 bg-base-100/60 p-2 lg:hidden">
+${sidebarItems.map(([tab, ic, key]) => `<button class="nav-item flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-xs text-base-content/65 ${tab === "overview" ? "active" : ""}" data-tab="${tab}">${icon(ic, "h-3.5 w-3.5")}<span>${t(lang, key)}</span></button>`).join("\n")}
+<button id="logout-mobile" class="flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-xs text-error" onclick="document.getElementById('logout').click()">${icon("logout", "h-3.5 w-3.5")}<span>${t(lang, "admin.nav.logout")}</span></button>
 </div>
-<div class="split" style="margin-top:16px">
-<div class="card"><h3>${t(lang, "admin.perAccount.title")}</h3><ul class="list" id="account-usage"><li class="muted">${t(lang, "common.loading")}</li></ul></div>
-<div class="card"><h3>${t(lang, "admin.topModels.title")}</h3><ul class="list" id="model-usage"><li class="muted">${t(lang, "common.loading")}</li></ul></div>
+<main class="p-4 sm:p-6 lg:p-8">
+<section id="tab-overview" class="tab-panel active">
+${tabHeader(lang, "admin.overview.title", "admin.overview.sub")}
+<div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+<div class="card border border-base-300/70 bg-base-100 shadow-sm"><div class="card-body gap-1 p-5"><div class="flex items-center justify-between"><span class="text-[11px] font-semibold uppercase tracking-wider text-base-content/50">${t(lang, "admin.kpi.used")}</span><span class="grid h-8 w-8 place-items-center rounded-lg bg-primary/10 text-primary">${icon("activity", "h-4 w-4")}</span></div><b id="kpi-used" class="font-mono text-2xl font-extrabold tracking-tight">\u2014</b></div></div>
+<div class="card border border-base-300/70 bg-base-100 shadow-sm"><div class="card-body gap-1 p-5"><div class="flex items-center justify-between"><span class="text-[11px] font-semibold uppercase tracking-wider text-base-content/50">${t(lang, "admin.kpi.limit")}</span><span class="grid h-8 w-8 place-items-center rounded-lg bg-secondary/15 text-secondary">${icon("gauge", "h-4 w-4")}</span></div><b id="kpi-limit" class="font-mono text-2xl font-extrabold tracking-tight">\u2014</b></div></div>
+<div class="card border border-base-300/70 bg-base-100 shadow-sm"><div class="card-body gap-1 p-5"><div class="flex items-center justify-between"><span class="text-[11px] font-semibold uppercase tracking-wider text-base-content/50">${t(lang, "admin.kpi.remaining")}</span><span class="grid h-8 w-8 place-items-center rounded-lg bg-success/15 text-success">${icon("wallet", "h-4 w-4")}</span></div><b id="kpi-remaining" class="font-mono text-2xl font-extrabold tracking-tight">\u2014</b></div></div>
+<div class="card border border-base-300/70 bg-base-100 shadow-sm"><div class="card-body gap-1 p-5"><div class="flex items-center justify-between"><span class="text-[11px] font-semibold uppercase tracking-wider text-base-content/50">${t(lang, "admin.kpi.accounts")}</span><span class="grid h-8 w-8 place-items-center rounded-lg bg-accent/20 text-accent-content">${icon("users", "h-4 w-4")}</span></div><b id="kpi-accounts" class="font-mono text-2xl font-extrabold tracking-tight">\u2014</b></div></div>
+</div>
+<div class="mt-4 grid gap-4 lg:grid-cols-3">
+<div class="card border border-base-300/70 bg-base-100 shadow-sm lg:col-span-2">
+<div class="card-body gap-4 p-5">
+<div class="flex items-start justify-between gap-3">
+<div><h2 class="text-base font-bold">${t(lang, "admin.quota.title")}</h2><div class="mt-1 text-xs text-base-content/55">${t(lang, "admin.overview.quotaPct")}</div></div>
+<span id="usage-pct" class="font-mono text-3xl font-extrabold tracking-tight text-primary">\u2014</span>
+</div>
+<progress id="usage-bar" class="progress progress-primary h-3 w-full" value="0" max="100"></progress>
+<p id="usage-note" class="text-xs leading-relaxed text-base-content/55"></p>
+<div><button id="refresh-usage" class="btn btn-outline btn-sm gap-2">${icon("refresh", "h-3.5 w-3.5")}<span>${t(lang, "admin.quota.refresh")}</span></button></div>
+</div>
+</div>
+<div class="card border border-base-300/70 bg-base-100 shadow-sm">
+<div class="card-body gap-2 p-5">
+<h2 class="mb-1 flex items-center gap-2 text-base font-bold">${icon("database", "h-4 w-4 text-primary")} ${t(lang, "admin.env.title")}</h2>
+<dl id="env-info" class="divide-y divide-base-300/60"></dl>
+</div>
+</div>
+</div>
+<div class="mt-4 grid gap-4 lg:grid-cols-3">
+<div class="card border border-base-300/70 bg-base-100 shadow-sm">
+<div class="card-body gap-2 p-5">
+<h2 class="flex items-center gap-2 text-base font-bold">${icon("users", "h-4 w-4 text-primary")} ${t(lang, "admin.perAccount.title")}</h2>
+<ul id="account-usage" class="divide-y divide-base-300/60"><li class="py-6 text-center text-sm text-base-content/50">${t(lang, "common.loading")}</li></ul>
+</div>
+</div>
+<div class="card border border-base-300/70 bg-base-100 shadow-sm">
+<div class="card-body gap-2 p-5">
+<h2 class="flex items-center gap-2 text-base font-bold">${icon("layers", "h-4 w-4 text-primary")} ${t(lang, "admin.topModels.title")}</h2>
+<ul id="model-usage" class="divide-y divide-base-300/60"><li class="py-6 text-center text-sm text-base-content/50">${t(lang, "common.loading")}</li></ul>
+</div>
+</div>
+<div class="card border border-base-300/70 bg-base-100 shadow-sm">
+<div class="card-body gap-3 p-5">
+<h2 class="flex items-center gap-2 text-base font-bold">${icon("activity", "h-4 w-4 text-primary")} ${t(lang, "admin.overview.history")}</h2>
+<div id="history-bars" class="flex h-32 items-end gap-2"><div class="skeleton h-full w-full"></div></div>
+</div>
+</div>
 </div>
 </section>
 
-<section id="tab-models" class="tab">
-<h2>${t(lang, "admin.nav.models")}</h2><p class="sub" id="catalog-meta">${t(lang, "common.loading")}</p>
-<div class="toolbar"><input id="model-search" placeholder="${t(lang, "common.search")}" style="width:220px"><select id="model-task"><option value="">${t(lang, "common.allTasks")}</option></select><label class="pill"><input type="checkbox" id="model-paid" style="width:auto;margin-right:4px"> ${t(lang, "admin.models.includePaid")}</label><button class="btn sm" id="refresh-catalog">${t(lang, "admin.models.refresh")}</button><span class="tiny" id="admin-model-count"></span></div>
-<p class="tiny" id="catalog-coverage" style="margin:10px 0 0"></p>
-<div class="table-wrap models-table" style="margin-top:12px"><table><thead><tr><th>#</th><th>${t(lang, "landing.table.model")}</th><th>${t(lang, "landing.table.task")}</th><th>${t(lang, "landing.table.context")}</th><th>${t(lang, "landing.table.caps")}</th><th>${t(lang, "landing.table.price")}</th><th>${t(lang, "landing.table.neurons")}</th><th>${t(lang, "landing.table.tier")}</th></tr></thead><tbody id="admin-model-rows"></tbody></table></div>
-<p class="tiny" style="margin-top:10px">${t(lang, "admin.models.footnote")}</p>
+<section id="tab-models" class="tab-panel">
+${tabHeader(lang, "admin.nav.models", "admin.models.footnote")}
+<div class="card mb-4 border border-base-300/70 bg-base-100 shadow-sm">
+<div class="card-body gap-4 p-5">
+<div class="flex flex-wrap items-end justify-between gap-3">
+<div><p id="catalog-meta" class="text-xs text-base-content/60">${t(lang, "common.loading")}</p><p id="catalog-coverage" class="mt-1 text-xs text-base-content/50"></p></div>
+<button class="btn btn-primary btn-sm gap-2" id="refresh-catalog">${icon("refresh", "h-3.5 w-3.5")}<span>${t(lang, "admin.models.refresh")}</span></button>
+</div>
+<div class="flex flex-wrap items-center gap-2">
+<label class="input input-bordered input-sm flex w-full items-center gap-2 sm:w-60">${icon("search", "h-4 w-4 opacity-50")}<input id="model-search" class="grow" placeholder="${t(lang, "common.search")}"/></label>
+<select id="model-task" class="select select-bordered select-sm w-auto"><option value="">${t(lang, "common.allTasks")}</option></select>
+<label class="label cursor-pointer gap-2 py-0"><input type="checkbox" id="model-paid" class="toggle toggle-primary toggle-sm"/> <span class="label-text text-xs">${t(lang, "admin.models.includePaid")}</span></label>
+<span class="ml-auto font-mono text-xs text-base-content/50" id="admin-model-count"></span>
+</div>
+</div>
+</div>
+<div class="overflow-hidden rounded-2xl border border-base-300/70 bg-base-100 shadow-sm">
+<div class="overflow-x-auto">
+<table class="table table-sm">
+<thead><tr class="border-base-300/70 bg-base-200/60 text-[11px] uppercase tracking-wider text-base-content/50">
+<th class="w-12">#</th><th>${t(lang, "landing.table.model")}</th><th>${t(lang, "landing.table.task")}</th><th>${t(lang, "landing.table.context")}</th><th>${t(lang, "landing.table.caps")}</th><th>${t(lang, "landing.table.price")}</th><th>${t(lang, "landing.table.neurons")}</th><th>${t(lang, "landing.table.tier")}</th>
+</tr></thead>
+<tbody id="admin-model-rows"><tr><td colspan="8" class="py-3"><div class="skeleton h-8 w-full"></div></td></tr></tbody>
+</table>
+</div>
+</div>
 </section>
 
-<section id="tab-accounts" class="tab">
-<h2>${t(lang, "admin.nav.accounts")}</h2><p class="sub">${t(lang, "admin.accounts.sub")}</p>
-<div class="card" style="margin-bottom:16px"><h3>${t(lang, "admin.accounts.addTitle")}</h3>
-<form class="form" id="account-form">
-<label class="field"><span>${t(lang, "admin.accounts.name")}</span><input name="name" placeholder="Personal" required></label>
-<label class="field"><span>${t(lang, "admin.accounts.accountId")}</span><input name="accountId" placeholder="32 hex characters" required></label>
-<label class="field wide"><span>${t(lang, "admin.accounts.token")}</span><input name="apiToken" type="password" autocomplete="off" required></label>
-<div class="row-actions wide"><button class="btn primary" type="submit">${t(lang, "admin.accounts.add")}</button><button class="btn" type="button" id="test-account">${t(lang, "admin.accounts.test")}</button></div>
-</form><div id="account-msg" class="msg"></div>
-<p class="tiny">${t(lang, "admin.accounts.hint")}</p></div>
-<div class="table-wrap"><table><thead><tr><th>${t(lang, "admin.accounts.table.account")}</th><th>${t(lang, "admin.accounts.table.token")}</th><th>${t(lang, "admin.accounts.table.status")}</th><th>${t(lang, "admin.accounts.table.added")}</th><th>${t(lang, "admin.accounts.table.actions")}</th></tr></thead><tbody id="account-rows"></tbody></table></div>
+<section id="tab-accounts" class="tab-panel">
+${tabHeader(lang, "admin.nav.accounts", "admin.accounts.sub")}
+<div class="card mb-4 border border-base-300/70 bg-base-100 shadow-sm">
+<div class="card-body gap-4 p-5">
+<h2 class="flex items-center gap-2 text-base font-bold">${icon("plus", "h-4 w-4 text-primary")} ${t(lang, "admin.accounts.addTitle")}</h2>
+<form class="grid gap-3 sm:grid-cols-2" id="account-form">
+<label class="form-control"><div class="label pb-1.5"><span class="label-text text-xs font-semibold text-base-content/60">${t(lang, "admin.accounts.name")}</span></div><input name="name" class="input input-bordered input-sm" placeholder="Personal" required/></label>
+<label class="form-control"><div class="label pb-1.5"><span class="label-text text-xs font-semibold text-base-content/60">${t(lang, "admin.accounts.accountId")}</span></div><input name="accountId" class="input input-bordered input-sm font-mono" placeholder="32 hex characters" required/></label>
+<label class="form-control sm:col-span-2"><div class="label pb-1.5"><span class="label-text text-xs font-semibold text-base-content/60">${t(lang, "admin.accounts.token")}</span></div><input name="apiToken" type="password" autocomplete="off" class="input input-bordered input-sm font-mono" required/></label>
+<div class="flex flex-wrap gap-2 sm:col-span-2"><button class="btn btn-primary btn-sm gap-2" type="submit">${icon("plus", "h-4 w-4")}${t(lang, "admin.accounts.add")}</button><button class="btn btn-outline btn-sm gap-2" type="button" id="test-account">${icon("shield", "h-4 w-4")}${t(lang, "admin.accounts.test")}</button></div>
+</form>
+<div id="account-msg" class="alert alert-slot text-sm"></div>
+<p class="text-xs leading-relaxed text-base-content/50">${t(lang, "admin.accounts.hint")}</p>
+</div>
+</div>
+<div class="overflow-hidden rounded-2xl border border-base-300/70 bg-base-100 shadow-sm">
+<div class="overflow-x-auto">
+<table class="table table-sm"><thead><tr class="border-base-300/70 bg-base-200/60 text-[11px] uppercase tracking-wider text-base-content/50"><th>${t(lang, "admin.accounts.table.account")}</th><th>${t(lang, "admin.accounts.table.token")}</th><th>${t(lang, "admin.accounts.table.status")}</th><th>${t(lang, "admin.accounts.table.added")}</th><th>${t(lang, "admin.accounts.table.actions")}</th></tr></thead><tbody id="account-rows"><tr><td colspan="5" class="py-10 text-center text-sm text-base-content/50">${t(lang, "common.loading")}</td></tr></tbody></table>
+</div>
+</div>
 </section>
 
-<section id="tab-keys" class="tab">
-<h2>${t(lang, "admin.nav.keys")}</h2><p class="sub">${t(lang, "admin.keys.sub")}</p>
-<div class="card" style="margin-bottom:16px"><form class="form inline" id="key-form"><label class="field"><span>${t(lang, "admin.keys.name")}</span><input name="name" placeholder="LobeChat" required></label><button class="btn primary" type="submit">${t(lang, "admin.keys.create")}</button></form><div id="key-msg" class="msg"></div>
-<div id="new-key" style="display:none;margin-top:8px"><div class="note"><div class="tiny" style="margin-bottom:6px">${t(lang, "admin.keys.copyNow")}</div><div style="display:flex;gap:8px;align-items:center"><code id="new-key-value" style="word-break:break-all;flex:1"></code><button class="btn sm" id="copy-key">${t(lang, "common.copy")}</button></div></div></div></div>
-<div class="table-wrap"><table><thead><tr><th>${t(lang, "admin.keys.table.key")}</th><th>${t(lang, "admin.keys.table.status")}</th><th>${t(lang, "admin.keys.table.lastUsed")}</th><th>${t(lang, "admin.keys.table.created")}</th><th>${t(lang, "admin.keys.table.actions")}</th></tr></thead><tbody id="key-rows"></tbody></table></div>
+<section id="tab-keys" class="tab-panel">
+${tabHeader(lang, "admin.nav.keys", "admin.keys.sub")}
+<div class="card mb-4 border border-base-300/70 bg-base-100 shadow-sm">
+<div class="card-body gap-4 p-5">
+<form class="flex flex-col gap-3 sm:flex-row sm:items-end" id="key-form">
+<label class="form-control flex-1"><div class="label pb-1.5"><span class="label-text text-xs font-semibold text-base-content/60">${t(lang, "admin.keys.name")}</span></div><input name="name" class="input input-bordered input-sm" placeholder="LobeChat" required/></label>
+<button class="btn btn-primary btn-sm gap-2" type="submit">${icon("key", "h-4 w-4")}${t(lang, "admin.keys.create")}</button>
+</form>
+<div id="key-msg" class="alert alert-slot text-sm"></div>
+<div id="new-key" class="hidden rounded-xl border border-primary/30 bg-primary/10 p-4">
+<div class="mb-2 text-xs font-semibold text-primary">${t(lang, "admin.keys.copyNow")}</div>
+<div class="flex items-center gap-2"><code id="new-key-value" class="min-w-0 flex-1 break-all rounded-lg bg-base-100 px-3 py-2 font-mono text-xs"></code><button class="btn btn-primary btn-sm gap-1.5" id="copy-key">${icon("copy", "h-3.5 w-3.5")}<span>${t(lang, "common.copy")}</span></button></div>
+</div>
+</div>
+</div>
+<div class="overflow-hidden rounded-2xl border border-base-300/70 bg-base-100 shadow-sm">
+<div class="overflow-x-auto">
+<table class="table table-sm"><thead><tr class="border-base-300/70 bg-base-200/60 text-[11px] uppercase tracking-wider text-base-content/50"><th>${t(lang, "admin.keys.table.key")}</th><th>${t(lang, "admin.keys.table.status")}</th><th>${t(lang, "admin.keys.table.lastUsed")}</th><th>${t(lang, "admin.keys.table.created")}</th><th>${t(lang, "admin.keys.table.actions")}</th></tr></thead><tbody id="key-rows"><tr><td colspan="5" class="py-10 text-center text-sm text-base-content/50">${t(lang, "common.loading")}</td></tr></tbody></table>
+</div>
+</div>
 </section>
 
-<section id="tab-settings" class="tab">
-<h2>${t(lang, "admin.nav.settings")}</h2><p class="sub">${t(lang, "admin.settings.sub")}</p>
-<form id="settings-form">
-<div class="card" style="margin-bottom:16px"><h3>${t(lang, "admin.settings.runtime")}</h3><div class="form">
-<label class="field"><span>${t(lang, "admin.settings.gateway")}</span><input id="gateway-id" placeholder="default"></label>
-<label class="field"><span>${t(lang, "admin.settings.daily")}</span><input id="daily-neurons" type="number" min="1" max="10000"></label>
-<label class="field"><span>${t(lang, "admin.settings.defaultMax")}</span><input id="default-max" type="number" min="1" max="131072"></label>
-<label class="field"><span>${t(lang, "admin.settings.public")}</span><input id="allow-public" type="checkbox" style="width:auto"></label>
-</div><p class="tiny">${t(lang, "admin.settings.quotaHint")}</p></div>
-<div class="card" style="margin-bottom:16px"><h3>${t(lang, "admin.settings.aliases")}</h3><p class="tiny">${t(lang, "admin.settings.aliasesHint")}</p><textarea id="aliases"></textarea></div>
-<div class="card" style="margin-bottom:16px"><h3>${t(lang, "admin.settings.benchmarks")}</h3><p class="tiny">${t(lang, "admin.settings.benchmarksHint")}</p><textarea id="benchmarks"></textarea></div>
-<div class="row-actions"><button class="btn primary" type="submit">${t(lang, "common.save")}</button></div><div id="settings-msg" class="msg"></div>
+<section id="tab-settings" class="tab-panel">
+${tabHeader(lang, "admin.nav.settings", "admin.settings.sub")}
+<form id="settings-form" class="space-y-4">
+<div class="card border border-base-300/70 bg-base-100 shadow-sm">
+<div class="card-body gap-4 p-5">
+<h2 class="flex items-center gap-2 text-base font-bold">${icon("sliders", "h-4 w-4 text-primary")} ${t(lang, "admin.settings.runtime")}</h2>
+<div class="grid gap-4 sm:grid-cols-2">
+<label class="form-control"><div class="label pb-1.5"><span class="label-text text-xs font-semibold text-base-content/60">${t(lang, "admin.settings.gateway")}</span></div><input id="gateway-id" class="input input-bordered input-sm font-mono" placeholder="default"/></label>
+<label class="form-control"><div class="label pb-1.5"><span class="label-text text-xs font-semibold text-base-content/60">${t(lang, "admin.settings.quotaMode")}</span></div><select id="quota-enforcement" class="select select-bordered select-sm"><option value="advisory">${t(lang, "admin.settings.quotaMode.advisory")}</option><option value="strict">${t(lang, "admin.settings.quotaMode.strict")}</option></select></label>
+<label class="form-control"><div class="label pb-1.5"><span class="label-text text-xs font-semibold text-base-content/60">${t(lang, "admin.settings.daily")}</span></div><input id="daily-neurons" type="number" min="1" max="10000" class="input input-bordered input-sm font-mono"/></label>
+<label class="form-control"><div class="label pb-1.5"><span class="label-text text-xs font-semibold text-base-content/60">${t(lang, "admin.settings.defaultMax")}</span></div><input id="default-max" type="number" min="1" max="131072" class="input input-bordered input-sm font-mono"/></label>
+</div>
+<div class="flex flex-col gap-3 rounded-xl border border-base-300/70 bg-base-200/40 p-4 sm:flex-row sm:items-center sm:justify-between">
+<label class="flex cursor-pointer items-center gap-3"><input id="allow-public" type="checkbox" class="toggle toggle-primary toggle-sm"/><span class="text-sm">${t(lang, "admin.settings.public")}</span></label>
+<label class="flex cursor-pointer items-center gap-3"><input id="gateway-skip-cache" type="checkbox" class="toggle toggle-primary toggle-sm"/><span class="text-sm">${t(lang, "admin.settings.gatewaySkipCache")}</span></label>
+</div>
+<p class="text-xs leading-relaxed text-base-content/50">${t(lang, "admin.settings.quotaModeHint")} ${t(lang, "admin.settings.quotaHint")}</p>
+</div>
+</div>
+<div class="grid gap-4 lg:grid-cols-2">
+<div class="card border border-base-300/70 bg-base-100 shadow-sm"><div class="card-body gap-3 p-5">
+<h2 class="text-base font-bold">${t(lang, "admin.settings.aliases")}</h2><p class="text-xs text-base-content/50">${t(lang, "admin.settings.aliasesHint")}</p>
+<textarea id="aliases" class="textarea textarea-bordered min-h-36 w-full font-mono text-xs" spellcheck="false"></textarea>
+</div></div>
+<div class="card border border-base-300/70 bg-base-100 shadow-sm"><div class="card-body gap-3 p-5">
+<h2 class="text-base font-bold">${t(lang, "admin.settings.benchmarks")}</h2><p class="text-xs text-base-content/50">${t(lang, "admin.settings.benchmarksHint")}</p>
+<textarea id="benchmarks" class="textarea textarea-bordered min-h-36 w-full font-mono text-xs" spellcheck="false"></textarea>
+</div></div>
+</div>
+<div class="flex items-center gap-3"><button class="btn btn-primary gap-2 shadow-md shadow-primary/20" type="submit">${icon("check", "h-4 w-4")}${t(lang, "common.save")}</button></div>
+<div id="settings-msg" class="alert alert-slot text-sm"></div>
 </form>
 </section>
-</main></div>`;
+</main>
+</div>
+</div>`;
 }
 async function handleAdminPage(request, env) {
   const lang = resolveLang(request);
   const authenticated = await isAdmin(request, env);
-  const setupWarning = hasAdminPassword(env) ? "" : `<div class="note" style="margin:16px 24px">${t(lang, "admin.setupWarning")}</div>`;
+  const setupWarning = hasAdminPassword(env) ? "" : `<div class="mx-4 mt-4 lg:mx-8"><div role="alert" class="alert alert-warning text-sm">${icon("shield", "h-4 w-4")}<span>${t(lang, "admin.setupWarning")}</span></div></div>`;
   const body = authenticated ? `${adminBody(lang)}${setupWarning}` : loginBody(lang);
   return shell({
     title: t(lang, authenticated ? "admin.title" : "admin.signinTitle"),
@@ -11476,7 +11790,7 @@ var QuotaGuard = class {
 var HTML_HEADERS = {
   "Content-Type": "text/html; charset=utf-8",
   "Cache-Control": "no-store",
-  "Content-Security-Policy": "default-src 'self'; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdn.tailwindcss.com; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdn.tailwindcss.com; img-src 'self' data: https:; connect-src 'self'; base-uri 'none'; form-action 'self'",
+  "Content-Security-Policy": "default-src 'self'; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdn.tailwindcss.com https://fonts.googleapis.com; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdn.tailwindcss.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: https:; connect-src 'self'; base-uri 'none'; form-action 'self'",
   "X-Content-Type-Options": "nosniff",
   "Referrer-Policy": "strict-origin-when-cross-origin"
 };

@@ -155,6 +155,15 @@ export async function getUsageSummary(env, ctx, { force = false } = {}) {
 		}
 	}
 
+	const historyMap = {};
+	for (const account of accounts) {
+		const detail = cloud?.accounts?.[account.id];
+		for (const item of detail?.history || []) {
+			historyMap[item.date] = (historyMap[item.date] || 0) + (Number(item.neurons) || 0);
+		}
+	}
+	const history = Object.keys(historyMap).sort().map((date) => ({ date, neurons: historyMap[date] }));
+
 	const used = local.reduce((sum, item) => sum + item.used, 0);
 	const reserved = local.reduce((sum, item) => sum + item.reserved, 0);
 	const totalLimit = accounts.length * limit;
@@ -167,6 +176,7 @@ export async function getUsageSummary(env, ctx, { force = false } = {}) {
 		usagePercentage: totalLimit > 0 ? Math.round((used / totalLimit) * 10000) / 100 : 0,
 		remainingNeurons: Math.max(0, totalLimit - used - reserved),
 		modelsToday: [...models.values()].sort((a, b) => b.neurons - a.neurons),
+		history,
 		accounts: local,
 		quotaBackend: env.QUOTA ? 'durable-object' : 'kv',
 		cloudUsageError: cloud ? undefined : 'Cloud analytics unavailable; using local accounting.',
