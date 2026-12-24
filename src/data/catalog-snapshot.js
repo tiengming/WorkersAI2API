@@ -1,5 +1,5 @@
 export default {
-	"generated_at": "2026-10-22T04:40:40.185Z",
+	"generated_at": "2026-12-24T08:17:16.739Z",
 	"free_daily_neurons": 10000,
 	"pricing": {
 		"models": {
@@ -204,6 +204,38 @@ export default {
 				"source": "https://developers.cloudflare.com/workers-ai/platform/pricing/index.md"
 			},
 			"@cf/deepseek-ai/deepseek-v4.1-flash-1017": {
+				"items": [
+					{
+						"kind": "input_token",
+						"usd": 0.3,
+						"neurons": 27273,
+						"unit": "per M input tokens"
+					},
+					{
+						"kind": "cached_input_token",
+						"usd": 0.006,
+						"neurons": 545,
+						"unit": "per M cached input tokens"
+					},
+					{
+						"kind": "output_token",
+						"usd": 1.2,
+						"neurons": 109091,
+						"unit": "per M output tokens"
+					}
+				],
+				"tokens": {
+					"input_usd_per_million": 0.3,
+					"input_neurons_per_million": 27273,
+					"output_usd_per_million": 1.2,
+					"output_neurons_per_million": 109091,
+					"cached_input_usd_per_million": 0.006,
+					"cached_input_neurons_per_million": 545
+				},
+				"display": "$0.3 / input · $0.006 / cached input · $1.2 / output",
+				"source": "https://developers.cloudflare.com/workers-ai/platform/pricing/index.md"
+			},
+			"@cf/deepseek-ai/deepseek-v4.1-flash-1214": {
 				"items": [
 					{
 						"kind": "input_token",
@@ -1011,6 +1043,38 @@ export default {
 				"display": "$0.06 / input · $0.24 / output",
 				"source": "https://developers.cloudflare.com/workers-ai/platform/pricing/index.md"
 			},
+			"@cf/thinkingmachines/inkling-2-small": {
+				"items": [
+					{
+						"kind": "input_token",
+						"usd": 0.3,
+						"neurons": 27273,
+						"unit": "per M input tokens"
+					},
+					{
+						"kind": "cached_input_token",
+						"usd": 0.1,
+						"neurons": 9091,
+						"unit": "per M cached input tokens"
+					},
+					{
+						"kind": "output_token",
+						"usd": 1,
+						"neurons": 90909,
+						"unit": "per M output tokens"
+					}
+				],
+				"tokens": {
+					"input_usd_per_million": 0.3,
+					"input_neurons_per_million": 27273,
+					"output_usd_per_million": 1,
+					"output_neurons_per_million": 90909,
+					"cached_input_usd_per_million": 0.1,
+					"cached_input_neurons_per_million": 9091
+				},
+				"display": "$0.3 / input · $0.1 / cached input · $1 / output",
+				"source": "https://developers.cloudflare.com/workers-ai/platform/pricing/index.md"
+			},
 			"@cf/baai/bge-small-en-v1.5": {
 				"items": [
 					{
@@ -1107,6 +1171,22 @@ export default {
 				"display": "$0.012 / input",
 				"source": "https://developers.cloudflare.com/workers-ai/platform/pricing/index.md"
 			},
+			"@cf/google/embeddinggemma-2": {
+				"items": [
+					{
+						"kind": "input_token",
+						"usd": 0.0017,
+						"neurons": 154,
+						"unit": "per M input tokens"
+					}
+				],
+				"tokens": {
+					"input_usd_per_million": 0.0017,
+					"input_neurons_per_million": 154
+				},
+				"display": "$0.0017 / input",
+				"source": "https://developers.cloudflare.com/workers-ai/platform/pricing/index.md"
+			},
 			"@cf/black-forest-labs/flux-1-schnell": {
 				"items": [
 					{
@@ -1186,20 +1266,26 @@ export default {
 			"@cf/black-forest-labs/flux-2-klein-4b": {
 				"items": [
 					{
-						"kind": "image_tile",
-						"usd": 0.000059,
-						"neurons": 5.37,
-						"unit": "per input 512x512 tile"
+						"kind": "image_megapixel",
+						"usd": 0.001146,
+						"neurons": 104.2,
+						"unit": "per first MP (1024x1024)"
 					},
 					{
-						"kind": "image_tile",
-						"usd": 0.000287,
-						"neurons": 26.05,
-						"unit": "per output 512x512 tile"
+						"kind": "image_megapixel",
+						"usd": 0.001146,
+						"neurons": 104.2,
+						"unit": "per subsequent MP"
+					},
+					{
+						"kind": "image",
+						"usd": 0.000236,
+						"neurons": 21.48,
+						"unit": "per input image MP"
 					}
 				],
 				"tokens": {},
-				"display": "$0.000059 / tile · $0.000287 / tile",
+				"display": "$0.001146 / MP · $0.001146 / MP · $0.000236 / image",
 				"source": "https://developers.cloudflare.com/workers-ai/platform/pricing/index.md"
 			},
 			"@cf/black-forest-labs/flux-2-klein-9b": {
@@ -1473,6 +1559,22 @@ export default {
 				"display": "$0.3 / input · $1 / output",
 				"source": "https://developers.cloudflare.com/workers-ai/platform/pricing/index.md"
 			},
+			"@cf/cloudflare/clef-2": {
+				"items": [
+					{
+						"kind": "input_token",
+						"usd": 0.24,
+						"neurons": 21818,
+						"unit": "per M input tokens"
+					}
+				],
+				"tokens": {
+					"input_usd_per_million": 0.24,
+					"input_neurons_per_million": 21818
+				},
+				"display": "$0.24 / input",
+				"source": "https://developers.cloudflare.com/workers-ai/platform/pricing/index.md"
+			},
 			"@cf/cloudflare/clef": {
 				"items": [
 					{
@@ -1525,6 +1627,22 @@ export default {
 				"items": [
 					{
 						"kind": "input_token",
+						"usd": 0.24,
+						"neurons": 21818,
+						"unit": "per M input tokens"
+					}
+				],
+				"tokens": {
+					"input_usd_per_million": 0.24,
+					"input_neurons_per_million": 21818
+				},
+				"display": "$0.24 / input",
+				"source": "https://developers.cloudflare.com/workers-ai/platform/pricing/index.md"
+			},
+			"@cf/cloudflare/clairic-flash": {
+				"items": [
+					{
+						"kind": "input_token",
 						"usd": 0.1,
 						"neurons": 9091,
 						"unit": "per M input tokens"
@@ -1546,17 +1664,19 @@ export default {
 			"@cf/zai-org/glm-5.3-flash",
 			"@cf/deepseek-ai/deepseek-v4-flash-0731",
 			"@cf/deepseek-ai/deepseek-v4.1-flash-1017",
-			"@cf/deepseek-ai/deepseek-v4-pro-0813"
+			"@cf/deepseek-ai/deepseek-v4.1-flash-1214",
+			"@cf/deepseek-ai/deepseek-v4-pro-0813",
+			"@cf/thinkingmachines/inkling-2-small"
 		],
 		"freeDailyNeurons": 10000,
-		"updatedAt": "Oct 20, 2026",
+		"updatedAt": null,
 		"source": "https://developers.cloudflare.com/workers-ai/platform/pricing/index.md"
 	},
 	"models": [
 		{
 			"id": "@cf/zai-org/glm-5.3",
 			"name": "glm-5.3",
-			"author": "Zhipu AI",
+			"author": "Z.ai",
 			"task": "text-generation",
 			"description": "GLM-5.3 is Z.ai's flagship agentic coding model, pairing a 1M-token context window with reasoning, function calling, and structured outputs to power multi-step, tool-driven development workflows.",
 			"context_window": 1048576,
@@ -1576,6 +1696,12 @@ export default {
 				"vision": false,
 				"audio_input": false,
 				"audio_output": false,
+				"voice": false,
+				"decision": false,
+				"embedding": false,
+				"image_generation": false,
+				"transcription": false,
+				"speech_synthesis": false,
 				"streaming": true,
 				"multilingual": false
 			},
@@ -1650,485 +1776,9 @@ export default {
 			}
 		},
 		{
-			"id": "@cf/deepseek-ai/deepseek-v4-pro-0813",
-			"name": "deepseek-v4-pro-0813",
-			"author": "DeepSeek",
-			"task": "text-generation",
-			"description": "DeepSeek V4 Pro is a high-capability reasoning model from DeepSeek with a one million token context window, built for long-horizon agentic workflows and complex, multi-step problem-solving",
-			"context_window": 1048576,
-			"max_output_tokens": null,
-			"modalities": {
-				"input": [
-					"text"
-				],
-				"output": [
-					"text"
-				]
-			},
-			"capabilities": {
-				"function_calling": true,
-				"reasoning": true,
-				"structured_output": false,
-				"vision": false,
-				"audio_input": false,
-				"audio_output": false,
-				"streaming": true,
-				"multilingual": false
-			},
-			"pricing": {
-				"items": [
-					{
-						"kind": "input_token",
-						"usd": 1.32,
-						"neurons": 120000,
-						"unit": "per M input tokens"
-					},
-					{
-						"kind": "cached_input_token",
-						"usd": 0.044,
-						"neurons": 4000,
-						"unit": "per M cached input tokens"
-					},
-					{
-						"kind": "output_token",
-						"usd": 3.96,
-						"neurons": 360000,
-						"unit": "per M output tokens"
-					}
-				],
-				"tokens": {
-					"input_usd_per_million": 1.32,
-					"input_neurons_per_million": 120000,
-					"output_usd_per_million": 3.96,
-					"output_neurons_per_million": 360000,
-					"cached_input_usd_per_million": 0.044,
-					"cached_input_neurons_per_million": 4000
-				},
-				"display": "$1.32 / input · $0.044 / cached input · $3.96 / output",
-				"source": "https://developers.cloudflare.com/workers-ai/platform/pricing/index.md"
-			},
-			"requires_paid": true,
-			"deprecated": false,
-			"free": false,
-			"free_daily_output_tokens": 27777,
-			"created_at": null,
-			"created_unix": null,
-			"docs_url": "https://developers.cloudflare.com/workers-ai/models/deepseek-v4-pro-0813/",
-			"openai_compatible": true,
-			"endpoints": [
-				"/v1/chat/completions",
-				"/v1/run"
-			],
-			"aliases": [
-				"@cf/deepseek-ai/deepseek-v4-pro-0813",
-				"deepseek-v4-pro-0813"
-			],
-			"source": "docs-snapshot",
-			"performance": {
-				"score": 60.4,
-				"tier": "B",
-				"basis": [
-					"size unknown",
-					"1049k context",
-					"reasoning",
-					"tools",
-					"heuristic score"
-				],
-				"components": {
-					"size": 40,
-					"capability": 68,
-					"context": 100,
-					"recency": 45,
-					"price": 77,
-					"override": null
-				},
-				"rank": 2
-			}
-		},
-		{
-			"id": "@cf/moonshotai/kimi-k2.6",
-			"name": "kimi-k2.6",
-			"author": "Moonshot AI",
-			"task": "text-generation",
-			"description": "Kimi K2.6 is a frontier-scale open-source 1T parameter model with a 262.1k context window, multi-turn tool calling, vision inputs, and structured outputs for agentic workloads.",
-			"context_window": 262144,
-			"max_output_tokens": null,
-			"modalities": {
-				"input": [
-					"text"
-				],
-				"output": [
-					"text"
-				]
-			},
-			"capabilities": {
-				"function_calling": true,
-				"reasoning": false,
-				"structured_output": true,
-				"vision": false,
-				"audio_input": false,
-				"audio_output": false,
-				"streaming": true,
-				"multilingual": false
-			},
-			"pricing": {
-				"items": [
-					{
-						"kind": "input_token",
-						"usd": 0.95,
-						"neurons": 86364,
-						"unit": "per M input tokens"
-					},
-					{
-						"kind": "cached_input_token",
-						"usd": 0.16,
-						"neurons": 14545,
-						"unit": "per M cached input tokens"
-					},
-					{
-						"kind": "output_token",
-						"usd": 4,
-						"neurons": 363636,
-						"unit": "per M output tokens"
-					}
-				],
-				"tokens": {
-					"input_usd_per_million": 0.95,
-					"input_neurons_per_million": 86364,
-					"output_usd_per_million": 4,
-					"output_neurons_per_million": 363636,
-					"cached_input_usd_per_million": 0.16,
-					"cached_input_neurons_per_million": 14545
-				},
-				"display": "$0.95 / input · $0.16 / cached input · $4 / output",
-				"source": "https://developers.cloudflare.com/workers-ai/platform/pricing/index.md"
-			},
-			"requires_paid": true,
-			"deprecated": false,
-			"free": false,
-			"free_daily_output_tokens": 27500,
-			"created_at": null,
-			"created_unix": null,
-			"docs_url": "https://developers.cloudflare.com/workers-ai/models/kimi-k2.6/",
-			"openai_compatible": true,
-			"endpoints": [
-				"/v1/chat/completions",
-				"/v1/run"
-			],
-			"aliases": [
-				"@cf/moonshotai/kimi-k2.6",
-				"kimi-k2.6"
-			],
-			"source": "docs-snapshot",
-			"performance": {
-				"score": 53.8,
-				"tier": "B",
-				"basis": [
-					"size unknown",
-					"262k context",
-					"tools",
-					"heuristic score"
-				],
-				"components": {
-					"size": 40,
-					"capability": 56,
-					"context": 76,
-					"recency": 45,
-					"price": 77,
-					"override": null
-				},
-				"rank": 3
-			}
-		},
-		{
-			"id": "@cf/moonshotai/kimi-k2.7-code",
-			"name": "kimi-k2.7-code",
-			"author": "Moonshot AI",
-			"task": "text-generation",
-			"description": "Kimi K2.7 is a frontier-scale open-source 1T parameter model with a 262.1k context window, multi-turn tool calling, vision inputs, and structured outputs for agentic workloads.",
-			"context_window": 262144,
-			"max_output_tokens": null,
-			"modalities": {
-				"input": [
-					"text"
-				],
-				"output": [
-					"text"
-				]
-			},
-			"capabilities": {
-				"function_calling": true,
-				"reasoning": false,
-				"structured_output": true,
-				"vision": false,
-				"audio_input": false,
-				"audio_output": false,
-				"streaming": true,
-				"multilingual": false
-			},
-			"pricing": {
-				"items": [
-					{
-						"kind": "input_token",
-						"usd": 0.95,
-						"neurons": 86364,
-						"unit": "per M input tokens"
-					},
-					{
-						"kind": "cached_input_token",
-						"usd": 0.19,
-						"neurons": 17273,
-						"unit": "per M cached input tokens"
-					},
-					{
-						"kind": "output_token",
-						"usd": 4,
-						"neurons": 363636,
-						"unit": "per M output tokens"
-					}
-				],
-				"tokens": {
-					"input_usd_per_million": 0.95,
-					"input_neurons_per_million": 86364,
-					"output_usd_per_million": 4,
-					"output_neurons_per_million": 363636,
-					"cached_input_usd_per_million": 0.19,
-					"cached_input_neurons_per_million": 17273
-				},
-				"display": "$0.95 / input · $0.19 / cached input · $4 / output",
-				"source": "https://developers.cloudflare.com/workers-ai/platform/pricing/index.md"
-			},
-			"requires_paid": true,
-			"deprecated": false,
-			"free": false,
-			"free_daily_output_tokens": 27500,
-			"created_at": null,
-			"created_unix": null,
-			"docs_url": "https://developers.cloudflare.com/workers-ai/models/kimi-k2.7-code/",
-			"openai_compatible": true,
-			"endpoints": [
-				"/v1/chat/completions",
-				"/v1/run"
-			],
-			"aliases": [
-				"@cf/moonshotai/kimi-k2.7-code",
-				"kimi-k2.7-code"
-			],
-			"source": "docs-snapshot",
-			"performance": {
-				"score": 53.8,
-				"tier": "B",
-				"basis": [
-					"size unknown",
-					"262k context",
-					"tools",
-					"heuristic score"
-				],
-				"components": {
-					"size": 40,
-					"capability": 56,
-					"context": 76,
-					"recency": 45,
-					"price": 77,
-					"override": null
-				},
-				"rank": 4
-			}
-		},
-		{
-			"id": "@cf/deepseek-ai/deepseek-v4-flash-0731",
-			"name": "deepseek-v4-flash-0731",
-			"author": "DeepSeek",
-			"task": "text-generation",
-			"description": "\"DeepSeek-V4-Flash-0731 is the official release of DeepSeek-V4-Flash, superseding the preview version, with substantially enhanced agentic capabilities. \"",
-			"context_window": 1048576,
-			"max_output_tokens": null,
-			"modalities": {
-				"input": [
-					"text"
-				],
-				"output": [
-					"text"
-				]
-			},
-			"capabilities": {
-				"function_calling": true,
-				"reasoning": false,
-				"structured_output": false,
-				"vision": false,
-				"audio_input": false,
-				"audio_output": false,
-				"streaming": true,
-				"multilingual": false
-			},
-			"pricing": {
-				"items": [
-					{
-						"kind": "input_token",
-						"usd": 0.44,
-						"neurons": 40000,
-						"unit": "per M input tokens"
-					},
-					{
-						"kind": "cached_input_token",
-						"usd": 0.014,
-						"neurons": 1273,
-						"unit": "per M cached input tokens"
-					},
-					{
-						"kind": "output_token",
-						"usd": 1.32,
-						"neurons": 120000,
-						"unit": "per M output tokens"
-					}
-				],
-				"tokens": {
-					"input_usd_per_million": 0.44,
-					"input_neurons_per_million": 40000,
-					"output_usd_per_million": 1.32,
-					"output_neurons_per_million": 120000,
-					"cached_input_usd_per_million": 0.014,
-					"cached_input_neurons_per_million": 1273
-				},
-				"display": "$0.44 / input · $0.014 / cached input · $1.32 / output",
-				"source": "https://developers.cloudflare.com/workers-ai/platform/pricing/index.md"
-			},
-			"requires_paid": true,
-			"deprecated": false,
-			"free": false,
-			"free_daily_output_tokens": 83333,
-			"created_at": null,
-			"created_unix": null,
-			"docs_url": "https://developers.cloudflare.com/workers-ai/models/deepseek-v4-flash-0731/",
-			"openai_compatible": true,
-			"endpoints": [
-				"/v1/chat/completions",
-				"/v1/run"
-			],
-			"aliases": [
-				"@cf/deepseek-ai/deepseek-v4-flash-0731",
-				"deepseek-v4-flash-0731"
-			],
-			"source": "docs-snapshot",
-			"performance": {
-				"score": 53.5,
-				"tier": "B",
-				"basis": [
-					"size unknown",
-					"1049k context",
-					"tools",
-					"heuristic score"
-				],
-				"components": {
-					"size": 40,
-					"capability": 48,
-					"context": 100,
-					"recency": 45,
-					"price": 57,
-					"override": null
-				},
-				"rank": 5
-			}
-		},
-		{
-			"id": "@cf/zai-org/glm-5.2",
-			"name": "glm-5.2",
-			"author": "Zhipu AI",
-			"task": "text-generation",
-			"description": "Z.ai's flagship agentic coding model",
-			"context_window": 262144,
-			"max_output_tokens": null,
-			"modalities": {
-				"input": [
-					"text"
-				],
-				"output": [
-					"text"
-				]
-			},
-			"capabilities": {
-				"function_calling": true,
-				"reasoning": false,
-				"structured_output": false,
-				"vision": false,
-				"audio_input": false,
-				"audio_output": false,
-				"streaming": true,
-				"multilingual": false
-			},
-			"pricing": {
-				"items": [
-					{
-						"kind": "input_token",
-						"usd": 1.4,
-						"neurons": 127273,
-						"unit": "per M input tokens"
-					},
-					{
-						"kind": "cached_input_token",
-						"usd": 0.26,
-						"neurons": 23636,
-						"unit": "per M cached input tokens"
-					},
-					{
-						"kind": "output_token",
-						"usd": 4.4,
-						"neurons": 400000,
-						"unit": "per M output tokens"
-					}
-				],
-				"tokens": {
-					"input_usd_per_million": 1.4,
-					"input_neurons_per_million": 127273,
-					"output_usd_per_million": 4.4,
-					"output_neurons_per_million": 400000,
-					"cached_input_usd_per_million": 0.26,
-					"cached_input_neurons_per_million": 23636
-				},
-				"display": "$1.4 / input · $0.26 / cached input · $4.4 / output",
-				"source": "https://developers.cloudflare.com/workers-ai/platform/pricing/index.md"
-			},
-			"requires_paid": true,
-			"deprecated": false,
-			"free": false,
-			"free_daily_output_tokens": 25000,
-			"created_at": null,
-			"created_unix": null,
-			"docs_url": "https://developers.cloudflare.com/workers-ai/models/glm-5.2/",
-			"openai_compatible": true,
-			"endpoints": [
-				"/v1/chat/completions",
-				"/v1/run"
-			],
-			"aliases": [
-				"@cf/zai-org/glm-5.2",
-				"glm-5.2"
-			],
-			"source": "docs-snapshot",
-			"performance": {
-				"score": 52,
-				"tier": "B",
-				"basis": [
-					"size unknown",
-					"262k context",
-					"tools",
-					"heuristic score"
-				],
-				"components": {
-					"size": 40,
-					"capability": 48,
-					"context": 76,
-					"recency": 45,
-					"price": 78,
-					"override": null
-				},
-				"rank": 6
-			}
-		},
-		{
 			"id": "@cf/zai-org/glm-4.7-flash",
 			"name": "glm-4.7-flash",
-			"author": "Zhipu AI",
+			"author": "Z.ai",
 			"task": "text-generation",
 			"description": "GLM-4.7-Flash is a fast and efficient multilingual text generation model with a 131,072 token context window. Optimized for dialogue, instruction-following, and multi-turn tool calling across 100+ languages.",
 			"context_window": 131072,
@@ -2148,6 +1798,12 @@ export default {
 				"vision": false,
 				"audio_input": false,
 				"audio_output": false,
+				"voice": false,
+				"decision": false,
+				"embedding": false,
+				"image_generation": false,
+				"transcription": false,
+				"speech_synthesis": false,
 				"streaming": true,
 				"multilingual": true
 			},
@@ -2210,7 +1866,109 @@ export default {
 					"price": 36,
 					"override": null
 				},
-				"rank": 7
+				"rank": 2
+			}
+		},
+		{
+			"id": "@cf/thinkingmachines/inkling-2-small",
+			"name": "inkling-2-small",
+			"author": "Thinking Machines",
+			"task": "text-generation",
+			"description": "Inkling 2 Small is a multimodal Mixture-of-Experts model from Thinking Machines Lab with 594B total and 18B active parameters and up to 1M tokens of context. It accepts text and image inputs and generates text, with built-in reasoning and tool calling.",
+			"context_window": 1048576,
+			"max_output_tokens": null,
+			"modalities": {
+				"input": [
+					"text"
+				],
+				"output": [
+					"text"
+				]
+			},
+			"capabilities": {
+				"function_calling": true,
+				"reasoning": true,
+				"structured_output": false,
+				"vision": false,
+				"audio_input": false,
+				"audio_output": false,
+				"voice": false,
+				"decision": false,
+				"embedding": false,
+				"image_generation": false,
+				"transcription": false,
+				"speech_synthesis": false,
+				"streaming": true,
+				"multilingual": false
+			},
+			"pricing": {
+				"items": [
+					{
+						"kind": "input_token",
+						"usd": 0.3,
+						"neurons": 27273,
+						"unit": "per M input tokens"
+					},
+					{
+						"kind": "cached_input_token",
+						"usd": 0.1,
+						"neurons": 9091,
+						"unit": "per M cached input tokens"
+					},
+					{
+						"kind": "output_token",
+						"usd": 1,
+						"neurons": 90909,
+						"unit": "per M output tokens"
+					}
+				],
+				"tokens": {
+					"input_usd_per_million": 0.3,
+					"input_neurons_per_million": 27273,
+					"output_usd_per_million": 1,
+					"output_neurons_per_million": 90909,
+					"cached_input_usd_per_million": 0.1,
+					"cached_input_neurons_per_million": 9091
+				},
+				"display": "$0.3 / input · $0.1 / cached input · $1 / output",
+				"source": "https://developers.cloudflare.com/workers-ai/platform/pricing/index.md"
+			},
+			"requires_paid": true,
+			"deprecated": false,
+			"free": false,
+			"free_daily_output_tokens": 110000,
+			"created_at": null,
+			"created_unix": null,
+			"docs_url": "https://developers.cloudflare.com/workers-ai/models/inkling-2-small/",
+			"openai_compatible": true,
+			"endpoints": [
+				"/v1/chat/completions",
+				"/v1/run"
+			],
+			"aliases": [
+				"@cf/thinkingmachines/inkling-2-small",
+				"inkling-2-small"
+			],
+			"source": "docs-snapshot",
+			"performance": {
+				"score": 44,
+				"tier": "C",
+				"basis": [
+					"594B parameters",
+					"1049k context",
+					"reasoning",
+					"tools",
+					"heuristic score"
+				],
+				"components": {
+					"size": 0,
+					"capability": 68,
+					"context": 100,
+					"recency": 45,
+					"price": 53,
+					"override": null
+				},
+				"rank": 3
 			}
 		},
 		{
@@ -2236,6 +1994,12 @@ export default {
 				"vision": false,
 				"audio_input": false,
 				"audio_output": false,
+				"voice": false,
+				"decision": false,
+				"embedding": false,
+				"image_generation": false,
+				"transcription": false,
+				"speech_synthesis": false,
 				"streaming": true,
 				"multilingual": false
 			},
@@ -2297,7 +2061,7 @@ export default {
 					"price": 14,
 					"override": null
 				},
-				"rank": 8
+				"rank": 4
 			}
 		},
 		{
@@ -2323,6 +2087,12 @@ export default {
 				"vision": false,
 				"audio_input": false,
 				"audio_output": false,
+				"voice": false,
+				"decision": false,
+				"embedding": true,
+				"image_generation": false,
+				"transcription": false,
+				"speech_synthesis": false,
 				"streaming": true,
 				"multilingual": false
 			},
@@ -2375,95 +2145,7 @@ export default {
 					"price": 45,
 					"override": null
 				},
-				"rank": 9
-			}
-		},
-		{
-			"id": "@cf/nvidia/nemotron-3-120b-a12b",
-			"name": "nemotron-3-120b-a12b",
-			"author": "NVIDIA",
-			"task": "text-generation",
-			"description": "NVIDIA Nemotron 3 Super is a hybrid MoE model with leading accuracy for multi-agent applications and specialized agentic AI systems.",
-			"context_window": 256000,
-			"max_output_tokens": null,
-			"modalities": {
-				"input": [
-					"text"
-				],
-				"output": [
-					"text"
-				]
-			},
-			"capabilities": {
-				"function_calling": true,
-				"reasoning": true,
-				"structured_output": false,
-				"vision": false,
-				"audio_input": false,
-				"audio_output": false,
-				"streaming": true,
-				"multilingual": false
-			},
-			"pricing": {
-				"items": [
-					{
-						"kind": "input_token",
-						"usd": 0.5,
-						"neurons": 45455,
-						"unit": "per M input tokens"
-					},
-					{
-						"kind": "output_token",
-						"usd": 1.5,
-						"neurons": 136364,
-						"unit": "per M output tokens"
-					}
-				],
-				"tokens": {
-					"input_usd_per_million": 0.5,
-					"input_neurons_per_million": 45455,
-					"output_usd_per_million": 1.5,
-					"output_neurons_per_million": 136364
-				},
-				"display": "$0.5 / input · $1.5 / output",
-				"source": "https://developers.cloudflare.com/workers-ai/platform/pricing/index.md"
-			},
-			"requires_paid": false,
-			"deprecated": false,
-			"free": true,
-			"free_daily_output_tokens": 73333,
-			"created_at": null,
-			"created_unix": null,
-			"docs_url": "https://developers.cloudflare.com/workers-ai/models/nemotron-3-120b-a12b/",
-			"openai_compatible": true,
-			"endpoints": [
-				"/v1/chat/completions",
-				"/v1/run"
-			],
-			"aliases": [
-				"@cf/nvidia/nemotron-3-120b-a12b",
-				"nemotron-3-120b-a12b"
-			],
-			"source": "docs-snapshot",
-			"performance": {
-				"score": 41,
-				"tier": "C",
-				"basis": [
-					"12B active",
-					"256k context",
-					"reasoning",
-					"tools",
-					"heuristic score"
-				],
-				"components": {
-					"size": 0,
-					"capability": 68,
-					"context": 75,
-					"recency": 45,
-					"price": 60,
-					"override": null
-				},
-				"rank": 10
+				"rank": 5
 			}
 		},
 		{
@@ -2489,6 +2171,12 @@ export default {
 				"vision": false,
 				"audio_input": false,
 				"audio_output": false,
+				"voice": false,
+				"decision": false,
+				"embedding": false,
+				"image_generation": false,
+				"transcription": false,
+				"speech_synthesis": false,
 				"streaming": true,
 				"multilingual": false
 			},
@@ -2496,22 +2184,22 @@ export default {
 				"items": [
 					{
 						"kind": "input_token",
-						"usd": 0.1,
-						"neurons": 9091,
+						"usd": 0.24,
+						"neurons": 21818,
 						"unit": "per M input tokens"
 					}
 				],
 				"tokens": {
-					"input_usd_per_million": 0.1,
-					"input_neurons_per_million": 9091
+					"input_usd_per_million": 0.24,
+					"input_neurons_per_million": 21818
 				},
-				"display": "$0.1 / input",
+				"display": "$0.24 / input",
 				"source": "https://developers.cloudflare.com/workers-ai/platform/pricing/index.md"
 			},
 			"requires_paid": false,
 			"deprecated": false,
 			"free": true,
-			"free_daily_output_tokens": 1099989,
+			"free_daily_output_tokens": 458337,
 			"created_at": null,
 			"created_unix": null,
 			"docs_url": "https://developers.cloudflare.com/workers-ai/models/clairic/",
@@ -2541,7 +2229,175 @@ export default {
 					"price": 45,
 					"override": null
 				},
-				"rank": 11
+				"rank": 6
+			}
+		},
+		{
+			"id": "@cf/cloudflare/clairic-flash",
+			"name": "clairic-flash",
+			"author": "Cloudflare",
+			"task": "text-generation",
+			"description": "Clairic is a System One-style model that can extract, compute, estimate, and forecast values from inputs. It is strongly typed and outputs confidence scores and probabilities against its outputs. This model is in early research preview from the Cloudflare Workers AI team.",
+			"context_window": 65536,
+			"max_output_tokens": null,
+			"modalities": {
+				"input": [
+					"text"
+				],
+				"output": [
+					"text"
+				]
+			},
+			"capabilities": {
+				"function_calling": false,
+				"reasoning": false,
+				"structured_output": false,
+				"vision": false,
+				"audio_input": false,
+				"audio_output": false,
+				"voice": false,
+				"decision": false,
+				"embedding": false,
+				"image_generation": false,
+				"transcription": false,
+				"speech_synthesis": false,
+				"streaming": true,
+				"multilingual": false
+			},
+			"pricing": {
+				"items": [
+					{
+						"kind": "input_token",
+						"usd": 0.1,
+						"neurons": 9091,
+						"unit": "per M input tokens"
+					}
+				],
+				"tokens": {
+					"input_usd_per_million": 0.1,
+					"input_neurons_per_million": 9091
+				},
+				"display": "$0.1 / input",
+				"source": "https://developers.cloudflare.com/workers-ai/platform/pricing/index.md"
+			},
+			"requires_paid": false,
+			"deprecated": false,
+			"free": true,
+			"free_daily_output_tokens": 1099989,
+			"created_at": null,
+			"created_unix": null,
+			"docs_url": "https://developers.cloudflare.com/workers-ai/models/clairic-flash/",
+			"openai_compatible": true,
+			"endpoints": [
+				"/v1/chat/completions",
+				"/v1/run"
+			],
+			"aliases": [
+				"@cf/cloudflare/clairic-flash",
+				"clairic-flash"
+			],
+			"source": "docs-snapshot",
+			"performance": {
+				"score": 40.3,
+				"tier": "C",
+				"basis": [
+					"size unknown",
+					"66k context",
+					"heuristic score"
+				],
+				"components": {
+					"size": 40,
+					"capability": 30,
+					"context": 51,
+					"recency": 45,
+					"price": 45,
+					"override": null
+				},
+				"rank": 7
+			}
+		},
+		{
+			"id": "@cf/cloudflare/clef-2",
+			"name": "clef-2",
+			"author": "Cloudflare",
+			"task": "text-generation",
+			"description": "Clef 2 is Cloudflare's most accurate multimodal decision model. It turns a state and a schema of typed questions into decisions. It reads the state as text, JSON, or up to 32 images, and returns a probability for every allowed option of every question.",
+			"context_window": 65536,
+			"max_output_tokens": null,
+			"modalities": {
+				"input": [
+					"text"
+				],
+				"output": [
+					"text"
+				]
+			},
+			"capabilities": {
+				"function_calling": false,
+				"reasoning": false,
+				"structured_output": false,
+				"vision": false,
+				"audio_input": false,
+				"audio_output": false,
+				"voice": false,
+				"decision": false,
+				"embedding": false,
+				"image_generation": false,
+				"transcription": false,
+				"speech_synthesis": false,
+				"streaming": true,
+				"multilingual": false
+			},
+			"pricing": {
+				"items": [
+					{
+						"kind": "input_token",
+						"usd": 0.24,
+						"neurons": 21818,
+						"unit": "per M input tokens"
+					}
+				],
+				"tokens": {
+					"input_usd_per_million": 0.24,
+					"input_neurons_per_million": 21818
+				},
+				"display": "$0.24 / input",
+				"source": "https://developers.cloudflare.com/workers-ai/platform/pricing/index.md"
+			},
+			"requires_paid": false,
+			"deprecated": false,
+			"free": true,
+			"free_daily_output_tokens": 458337,
+			"created_at": null,
+			"created_unix": null,
+			"docs_url": "https://developers.cloudflare.com/workers-ai/models/clef-2/",
+			"openai_compatible": true,
+			"endpoints": [
+				"/v1/chat/completions",
+				"/v1/run"
+			],
+			"aliases": [
+				"@cf/cloudflare/clef-2",
+				"clef-2"
+			],
+			"source": "docs-snapshot",
+			"performance": {
+				"score": 40.3,
+				"tier": "C",
+				"basis": [
+					"size unknown",
+					"66k context",
+					"heuristic score"
+				],
+				"components": {
+					"size": 40,
+					"capability": 30,
+					"context": 51,
+					"recency": 45,
+					"price": 45,
+					"override": null
+				},
+				"rank": 8
 			}
 		},
 		{
@@ -2567,6 +2423,12 @@ export default {
 				"vision": false,
 				"audio_input": false,
 				"audio_output": false,
+				"voice": false,
+				"decision": false,
+				"embedding": true,
+				"image_generation": false,
+				"transcription": false,
+				"speech_synthesis": false,
 				"streaming": true,
 				"multilingual": false
 			},
@@ -2619,7 +2481,108 @@ export default {
 					"price": 45,
 					"override": null
 				},
-				"rank": 12
+				"rank": 9
+			}
+		},
+		{
+			"id": "@cf/deepseek-ai/deepseek-v4.1-flash-1214",
+			"name": "deepseek-v4.1-flash-1214",
+			"author": "DeepSeek",
+			"task": "text-generation",
+			"description": "We introduce DeepSeek-V4.1-Flash, a multimodal Mixture-of-Experts (MoE) model with 552B backbone parameters and support for contexts of up to one million tokens. The model natively processes images and text, and generates text autoregressively.",
+			"context_window": 1048576,
+			"max_output_tokens": null,
+			"modalities": {
+				"input": [
+					"text"
+				],
+				"output": [
+					"text"
+				]
+			},
+			"capabilities": {
+				"function_calling": true,
+				"reasoning": false,
+				"structured_output": false,
+				"vision": false,
+				"audio_input": false,
+				"audio_output": false,
+				"voice": false,
+				"decision": false,
+				"embedding": false,
+				"image_generation": false,
+				"transcription": false,
+				"speech_synthesis": false,
+				"streaming": true,
+				"multilingual": false
+			},
+			"pricing": {
+				"items": [
+					{
+						"kind": "input_token",
+						"usd": 0.3,
+						"neurons": 27273,
+						"unit": "per M input tokens"
+					},
+					{
+						"kind": "cached_input_token",
+						"usd": 0.006,
+						"neurons": 545,
+						"unit": "per M cached input tokens"
+					},
+					{
+						"kind": "output_token",
+						"usd": 1.2,
+						"neurons": 109091,
+						"unit": "per M output tokens"
+					}
+				],
+				"tokens": {
+					"input_usd_per_million": 0.3,
+					"input_neurons_per_million": 27273,
+					"output_usd_per_million": 1.2,
+					"output_neurons_per_million": 109091,
+					"cached_input_usd_per_million": 0.006,
+					"cached_input_neurons_per_million": 545
+				},
+				"display": "$0.3 / input · $0.006 / cached input · $1.2 / output",
+				"source": "https://developers.cloudflare.com/workers-ai/platform/pricing/index.md"
+			},
+			"requires_paid": true,
+			"deprecated": false,
+			"free": false,
+			"free_daily_output_tokens": 91666,
+			"created_at": null,
+			"created_unix": null,
+			"docs_url": "https://developers.cloudflare.com/workers-ai/models/deepseek-v4.1-flash-1214/",
+			"openai_compatible": true,
+			"endpoints": [
+				"/v1/chat/completions",
+				"/v1/run"
+			],
+			"aliases": [
+				"@cf/deepseek-ai/deepseek-v4.1-flash-1214",
+				"deepseek-v4.1-flash-1214"
+			],
+			"source": "docs-snapshot",
+			"performance": {
+				"score": 39.3,
+				"tier": "C",
+				"basis": [
+					"552B parameters",
+					"1049k context",
+					"tools",
+					"heuristic score"
+				],
+				"components": {
+					"size": 0,
+					"capability": 48,
+					"context": 100,
+					"recency": 45,
+					"price": 56,
+					"override": null
+				},
+				"rank": 10
 			}
 		},
 		{
@@ -2645,6 +2608,12 @@ export default {
 				"vision": false,
 				"audio_input": false,
 				"audio_output": false,
+				"voice": false,
+				"decision": false,
+				"embedding": false,
+				"image_generation": false,
+				"transcription": false,
+				"speech_synthesis": false,
 				"streaming": true,
 				"multilingual": false
 			},
@@ -2714,7 +2683,7 @@ export default {
 					"price": 56,
 					"override": null
 				},
-				"rank": 13
+				"rank": 11
 			}
 		},
 		{
@@ -2740,6 +2709,12 @@ export default {
 				"vision": false,
 				"audio_input": false,
 				"audio_output": true,
+				"voice": true,
+				"decision": false,
+				"embedding": false,
+				"image_generation": false,
+				"transcription": false,
+				"speech_synthesis": true,
 				"streaming": true,
 				"multilingual": false
 			},
@@ -2789,6 +2764,168 @@ export default {
 					"price": 45,
 					"override": null
 				},
+				"rank": 12
+			}
+		},
+		{
+			"id": "@cf/deepgram/aura-2-en",
+			"name": "aura-2-en",
+			"author": "Deepgram",
+			"task": "text-to-speech",
+			"description": "Aura-2 is a context-aware text-to-speech (TTS) model that applies natural pacing, expressiveness, and fillers based on the context of the provided text. The quality of your text input directly impacts the naturalness of the audio output.",
+			"context_window": null,
+			"max_output_tokens": null,
+			"modalities": {
+				"input": [
+					"text"
+				],
+				"output": [
+					"audio"
+				]
+			},
+			"capabilities": {
+				"function_calling": false,
+				"reasoning": false,
+				"structured_output": false,
+				"vision": false,
+				"audio_input": false,
+				"audio_output": true,
+				"voice": true,
+				"decision": false,
+				"embedding": false,
+				"image_generation": false,
+				"transcription": false,
+				"speech_synthesis": true,
+				"streaming": true,
+				"multilingual": false
+			},
+			"pricing": {
+				"items": [
+					{
+						"kind": "character",
+						"usd": 0.03,
+						"neurons": 2727.27,
+						"unit": "per 1k characters input"
+					}
+				],
+				"tokens": {},
+				"display": "$0.03 / 1k chars",
+				"source": "https://developers.cloudflare.com/workers-ai/platform/pricing/index.md"
+			},
+			"requires_paid": false,
+			"deprecated": false,
+			"free": true,
+			"free_daily_output_tokens": null,
+			"created_at": null,
+			"created_unix": null,
+			"docs_url": "https://developers.cloudflare.com/workers-ai/models/aura-2-en/",
+			"openai_compatible": false,
+			"endpoints": [
+				"/v1/audio/speech",
+				"/v1/run"
+			],
+			"aliases": [
+				"@cf/deepgram/aura-2-en",
+				"aura-2-en"
+			],
+			"source": "docs-snapshot",
+			"performance": {
+				"score": 38.8,
+				"tier": "C",
+				"basis": [
+					"size unknown",
+					"context unknown",
+					"heuristic score"
+				],
+				"components": {
+					"size": 40,
+					"capability": 36,
+					"context": 30,
+					"recency": 45,
+					"price": 45,
+					"override": null
+				},
+				"rank": 13
+			}
+		},
+		{
+			"id": "@cf/deepgram/flux",
+			"name": "flux",
+			"author": "Deepgram",
+			"task": "automatic-speech-recognition",
+			"description": "Flux is the first conversational speech recognition model built specifically for voice agents.",
+			"context_window": null,
+			"max_output_tokens": null,
+			"modalities": {
+				"input": [
+					"audio"
+				],
+				"output": [
+					"text"
+				]
+			},
+			"capabilities": {
+				"function_calling": false,
+				"reasoning": false,
+				"structured_output": false,
+				"vision": false,
+				"audio_input": true,
+				"audio_output": false,
+				"voice": true,
+				"decision": false,
+				"embedding": false,
+				"image_generation": false,
+				"transcription": true,
+				"speech_synthesis": false,
+				"streaming": true,
+				"multilingual": false
+			},
+			"pricing": {
+				"items": [
+					{
+						"kind": "audio_minute",
+						"usd": 0.0077,
+						"neurons": 700,
+						"unit": "per audio minute"
+					}
+				],
+				"tokens": {},
+				"display": "$0.0077 / audio minute",
+				"source": "https://developers.cloudflare.com/workers-ai/platform/pricing/index.md"
+			},
+			"requires_paid": false,
+			"deprecated": false,
+			"free": true,
+			"free_daily_output_tokens": null,
+			"created_at": null,
+			"created_unix": null,
+			"docs_url": "https://developers.cloudflare.com/workers-ai/models/flux/",
+			"openai_compatible": false,
+			"endpoints": [
+				"/v1/audio/transcriptions",
+				"/v1/run"
+			],
+			"aliases": [
+				"@cf/deepgram/flux",
+				"flux"
+			],
+			"source": "docs-snapshot",
+			"performance": {
+				"score": 38.8,
+				"tier": "C",
+				"basis": [
+					"size unknown",
+					"context unknown",
+					"heuristic score"
+				],
+				"components": {
+					"size": 40,
+					"capability": 36,
+					"context": 30,
+					"recency": 45,
+					"price": 45,
+					"override": null
+				},
 				"rank": 14
 			}
 		},
@@ -2815,6 +2952,12 @@ export default {
 				"vision": false,
 				"audio_input": false,
 				"audio_output": true,
+				"voice": true,
+				"decision": false,
+				"embedding": false,
+				"image_generation": false,
+				"transcription": false,
+				"speech_synthesis": true,
 				"streaming": true,
 				"multilingual": false
 			},
@@ -2868,231 +3011,6 @@ export default {
 			}
 		},
 		{
-			"id": "@cf/deepgram/flux",
-			"name": "flux",
-			"author": "Deepgram",
-			"task": "automatic-speech-recognition",
-			"description": "Flux is the first conversational speech recognition model built specifically for voice agents.",
-			"context_window": null,
-			"max_output_tokens": null,
-			"modalities": {
-				"input": [
-					"audio"
-				],
-				"output": [
-					"text"
-				]
-			},
-			"capabilities": {
-				"function_calling": false,
-				"reasoning": false,
-				"structured_output": false,
-				"vision": false,
-				"audio_input": true,
-				"audio_output": false,
-				"streaming": true,
-				"multilingual": false
-			},
-			"pricing": {
-				"items": [
-					{
-						"kind": "audio_minute",
-						"usd": 0.0077,
-						"neurons": 700,
-						"unit": "per audio minute"
-					}
-				],
-				"tokens": {},
-				"display": "$0.0077 / audio minute",
-				"source": "https://developers.cloudflare.com/workers-ai/platform/pricing/index.md"
-			},
-			"requires_paid": false,
-			"deprecated": false,
-			"free": true,
-			"free_daily_output_tokens": null,
-			"created_at": null,
-			"created_unix": null,
-			"docs_url": "https://developers.cloudflare.com/workers-ai/models/flux/",
-			"openai_compatible": false,
-			"endpoints": [
-				"/v1/audio/transcriptions",
-				"/v1/run"
-			],
-			"aliases": [
-				"@cf/deepgram/flux",
-				"flux"
-			],
-			"source": "docs-snapshot",
-			"performance": {
-				"score": 38.8,
-				"tier": "C",
-				"basis": [
-					"size unknown",
-					"context unknown",
-					"heuristic score"
-				],
-				"components": {
-					"size": 40,
-					"capability": 36,
-					"context": 30,
-					"recency": 45,
-					"price": 45,
-					"override": null
-				},
-				"rank": 16
-			}
-		},
-		{
-			"id": "@cf/deepgram/aura-2-en",
-			"name": "aura-2-en",
-			"author": "Deepgram",
-			"task": "text-to-speech",
-			"description": "Aura-2 is a context-aware text-to-speech (TTS) model that applies natural pacing, expressiveness, and fillers based on the context of the provided text. The quality of your text input directly impacts the naturalness of the audio output.",
-			"context_window": null,
-			"max_output_tokens": null,
-			"modalities": {
-				"input": [
-					"text"
-				],
-				"output": [
-					"audio"
-				]
-			},
-			"capabilities": {
-				"function_calling": false,
-				"reasoning": false,
-				"structured_output": false,
-				"vision": false,
-				"audio_input": false,
-				"audio_output": true,
-				"streaming": true,
-				"multilingual": false
-			},
-			"pricing": {
-				"items": [
-					{
-						"kind": "character",
-						"usd": 0.03,
-						"neurons": 2727.27,
-						"unit": "per 1k characters input"
-					}
-				],
-				"tokens": {},
-				"display": "$0.03 / 1k chars",
-				"source": "https://developers.cloudflare.com/workers-ai/platform/pricing/index.md"
-			},
-			"requires_paid": false,
-			"deprecated": false,
-			"free": true,
-			"free_daily_output_tokens": null,
-			"created_at": null,
-			"created_unix": null,
-			"docs_url": "https://developers.cloudflare.com/workers-ai/models/aura-2-en/",
-			"openai_compatible": false,
-			"endpoints": [
-				"/v1/audio/speech",
-				"/v1/run"
-			],
-			"aliases": [
-				"@cf/deepgram/aura-2-en",
-				"aura-2-en"
-			],
-			"source": "docs-snapshot",
-			"performance": {
-				"score": 38.8,
-				"tier": "C",
-				"basis": [
-					"size unknown",
-					"context unknown",
-					"heuristic score"
-				],
-				"components": {
-					"size": 40,
-					"capability": 36,
-					"context": 30,
-					"recency": 45,
-					"price": 45,
-					"override": null
-				},
-				"rank": 17
-			}
-		},
-		{
-			"id": "@cf/myshell-ai/melotts",
-			"name": "melotts",
-			"author": "MyShell",
-			"task": "text-to-speech",
-			"description": "MeloTTS is a high-quality multi-lingual text-to-speech library by MyShell.ai.",
-			"context_window": null,
-			"max_output_tokens": null,
-			"modalities": {
-				"input": [
-					"text"
-				],
-				"output": [
-					"audio"
-				]
-			},
-			"capabilities": {
-				"function_calling": false,
-				"reasoning": false,
-				"structured_output": false,
-				"vision": false,
-				"audio_input": false,
-				"audio_output": true,
-				"streaming": true,
-				"multilingual": false
-			},
-			"pricing": {
-				"items": [
-					{
-						"kind": "audio_minute",
-						"usd": 0.0002,
-						"neurons": 18.63,
-						"unit": "per audio minute"
-					}
-				],
-				"tokens": {},
-				"display": "$0.0002 / audio minute",
-				"source": "https://developers.cloudflare.com/workers-ai/platform/pricing/index.md"
-			},
-			"requires_paid": false,
-			"deprecated": false,
-			"free": true,
-			"free_daily_output_tokens": null,
-			"created_at": null,
-			"created_unix": null,
-			"docs_url": "https://developers.cloudflare.com/workers-ai/models/melotts/",
-			"openai_compatible": false,
-			"endpoints": [
-				"/v1/audio/speech",
-				"/v1/run"
-			],
-			"aliases": [
-				"@cf/myshell-ai/melotts",
-				"melotts"
-			],
-			"source": "docs-snapshot",
-			"performance": {
-				"score": 38.8,
-				"tier": "C",
-				"basis": [
-					"size unknown",
-					"context unknown",
-					"heuristic score"
-				],
-				"components": {
-					"size": 40,
-					"capability": 36,
-					"context": 30,
-					"recency": 45,
-					"price": 45,
-					"override": null
-				},
-				"rank": 18
-			}
-		},
-		{
 			"id": "@cf/deepgram/nova-3",
 			"name": "nova-3",
 			"author": "Deepgram",
@@ -3115,6 +3033,12 @@ export default {
 				"vision": false,
 				"audio_input": true,
 				"audio_output": false,
+				"voice": true,
+				"decision": false,
+				"embedding": false,
+				"image_generation": false,
+				"transcription": true,
+				"speech_synthesis": false,
 				"streaming": true,
 				"multilingual": false
 			},
@@ -3164,7 +3088,7 @@ export default {
 					"price": 45,
 					"override": null
 				},
-				"rank": 19
+				"rank": 16
 			}
 		},
 		{
@@ -3190,6 +3114,12 @@ export default {
 				"vision": false,
 				"audio_input": true,
 				"audio_output": false,
+				"voice": true,
+				"decision": false,
+				"embedding": false,
+				"image_generation": false,
+				"transcription": true,
+				"speech_synthesis": false,
 				"streaming": true,
 				"multilingual": true
 			},
@@ -3239,75 +3169,7 @@ export default {
 					"price": 45,
 					"override": null
 				},
-				"rank": 20
-			}
-		},
-		{
-			"id": "@cf/openai/whisper-tiny-en",
-			"name": "whisper-tiny-en",
-			"author": "OpenAI",
-			"task": "automatic-speech-recognition",
-			"description": "Whisper is a pre-trained model for automatic speech recognition (ASR) and speech translation. Trained on 680k hours of labelled data, Whisper models demonstrate a strong ability to generalize to many datasets and domains without the need for fine-tuning. This is the English-only version of the Whisper Tiny model which was trained on the task of speech recognition.",
-			"context_window": null,
-			"max_output_tokens": null,
-			"modalities": {
-				"input": [
-					"audio"
-				],
-				"output": [
-					"text"
-				]
-			},
-			"capabilities": {
-				"function_calling": false,
-				"reasoning": false,
-				"structured_output": false,
-				"vision": false,
-				"audio_input": true,
-				"audio_output": false,
-				"streaming": true,
-				"multilingual": false
-			},
-			"pricing": {
-				"items": [],
-				"tokens": {},
-				"display": "—",
-				"source": null
-			},
-			"requires_paid": false,
-			"deprecated": false,
-			"free": true,
-			"free_daily_output_tokens": null,
-			"created_at": null,
-			"created_unix": null,
-			"docs_url": "https://developers.cloudflare.com/workers-ai/models/whisper-tiny-en/",
-			"openai_compatible": false,
-			"endpoints": [
-				"/v1/audio/transcriptions",
-				"/v1/run"
-			],
-			"aliases": [
-				"@cf/openai/whisper-tiny-en",
-				"whisper-tiny-en"
-			],
-			"source": "docs-snapshot",
-			"performance": {
-				"score": 38.8,
-				"tier": "C",
-				"basis": [
-					"size unknown",
-					"context unknown",
-					"heuristic score"
-				],
-				"components": {
-					"size": 40,
-					"capability": 36,
-					"context": 30,
-					"recency": 45,
-					"price": 45,
-					"override": null
-				},
-				"rank": 21
+				"rank": 17
 			}
 		},
 		{
@@ -3333,6 +3195,12 @@ export default {
 				"vision": false,
 				"audio_input": true,
 				"audio_output": false,
+				"voice": true,
+				"decision": false,
+				"embedding": false,
+				"image_generation": false,
+				"transcription": true,
+				"speech_synthesis": false,
 				"streaming": true,
 				"multilingual": false
 			},
@@ -3382,7 +3250,7 @@ export default {
 					"price": 45,
 					"override": null
 				},
-				"rank": 22
+				"rank": 18
 			}
 		},
 		{
@@ -3408,6 +3276,12 @@ export default {
 				"vision": false,
 				"audio_input": false,
 				"audio_output": false,
+				"voice": false,
+				"decision": false,
+				"embedding": false,
+				"image_generation": false,
+				"transcription": false,
+				"speech_synthesis": false,
 				"streaming": true,
 				"multilingual": false
 			},
@@ -3470,7 +3344,7 @@ export default {
 					"price": 31,
 					"override": null
 				},
-				"rank": 23
+				"rank": 19
 			}
 		},
 		{
@@ -3496,6 +3370,12 @@ export default {
 				"vision": false,
 				"audio_input": false,
 				"audio_output": false,
+				"voice": false,
+				"decision": false,
+				"embedding": false,
+				"image_generation": false,
+				"transcription": false,
+				"speech_synthesis": false,
 				"streaming": true,
 				"multilingual": false
 			},
@@ -3558,7 +3438,7 @@ export default {
 					"price": 28,
 					"override": null
 				},
-				"rank": 24
+				"rank": 20
 			}
 		},
 		{
@@ -3584,6 +3464,12 @@ export default {
 				"vision": false,
 				"audio_input": false,
 				"audio_output": false,
+				"voice": false,
+				"decision": false,
+				"embedding": false,
+				"image_generation": false,
+				"transcription": false,
+				"speech_synthesis": false,
 				"streaming": true,
 				"multilingual": false
 			},
@@ -3646,102 +3532,7 @@ export default {
 					"price": 47,
 					"override": null
 				},
-				"rank": 25
-			}
-		},
-		{
-			"id": "@cf/zai-org/glm-5.3-flash",
-			"name": "glm-5.3-flash",
-			"author": "Zhipu AI",
-			"task": "text-generation",
-			"description": "The first natively multimodal model in the GLM-5 series. With 320B total parameters and just 18B active parameters, it outperforms GLM-5.2 across benchmarks and real-world workloads at one-tenth the price, while approaching Claude Opus 4.8 on coding and agentic benchmarks.",
-			"context_window": 1048576,
-			"max_output_tokens": null,
-			"modalities": {
-				"input": [
-					"text"
-				],
-				"output": [
-					"text"
-				]
-			},
-			"capabilities": {
-				"function_calling": true,
-				"reasoning": false,
-				"structured_output": false,
-				"vision": false,
-				"audio_input": false,
-				"audio_output": false,
-				"streaming": true,
-				"multilingual": false
-			},
-			"pricing": {
-				"items": [
-					{
-						"kind": "input_token",
-						"usd": 0.15,
-						"neurons": 13636,
-						"unit": "per M input tokens"
-					},
-					{
-						"kind": "cached_input_token",
-						"usd": 0.03,
-						"neurons": 2727,
-						"unit": "per M cached input tokens"
-					},
-					{
-						"kind": "output_token",
-						"usd": 0.5,
-						"neurons": 45455,
-						"unit": "per M output tokens"
-					}
-				],
-				"tokens": {
-					"input_usd_per_million": 0.15,
-					"input_neurons_per_million": 13636,
-					"output_usd_per_million": 0.5,
-					"output_neurons_per_million": 45455,
-					"cached_input_usd_per_million": 0.03,
-					"cached_input_neurons_per_million": 2727
-				},
-				"display": "$0.15 / input · $0.03 / cached input · $0.5 / output",
-				"source": "https://developers.cloudflare.com/workers-ai/platform/pricing/index.md"
-			},
-			"requires_paid": true,
-			"deprecated": false,
-			"free": false,
-			"free_daily_output_tokens": 219997,
-			"created_at": null,
-			"created_unix": null,
-			"docs_url": "https://developers.cloudflare.com/workers-ai/models/glm-5.3-flash/",
-			"openai_compatible": true,
-			"endpoints": [
-				"/v1/chat/completions",
-				"/v1/run"
-			],
-			"aliases": [
-				"@cf/zai-org/glm-5.3-flash",
-				"glm-5.3-flash"
-			],
-			"source": "docs-snapshot",
-			"performance": {
-				"score": 37.8,
-				"tier": "C",
-				"basis": [
-					"320B parameters",
-					"1049k context",
-					"tools",
-					"heuristic score"
-				],
-				"components": {
-					"size": 0,
-					"capability": 48,
-					"context": 100,
-					"recency": 45,
-					"price": 40,
-					"override": null
-				},
-				"rank": 26
+				"rank": 21
 			}
 		},
 		{
@@ -3767,6 +3558,12 @@ export default {
 				"vision": false,
 				"audio_input": false,
 				"audio_output": false,
+				"voice": false,
+				"decision": false,
+				"embedding": false,
+				"image_generation": false,
+				"transcription": false,
+				"speech_synthesis": false,
 				"streaming": true,
 				"multilingual": false
 			},
@@ -3828,7 +3625,7 @@ export default {
 					"price": 73,
 					"override": null
 				},
-				"rank": 27
+				"rank": 22
 			}
 		},
 		{
@@ -3854,6 +3651,12 @@ export default {
 				"vision": false,
 				"audio_input": false,
 				"audio_output": false,
+				"voice": false,
+				"decision": true,
+				"embedding": false,
+				"image_generation": false,
+				"transcription": false,
+				"speech_synthesis": false,
 				"streaming": true,
 				"multilingual": false
 			},
@@ -3905,7 +3708,7 @@ export default {
 					"price": 45,
 					"override": null
 				},
-				"rank": 28
+				"rank": 23
 			}
 		},
 		{
@@ -3931,6 +3734,12 @@ export default {
 				"vision": false,
 				"audio_input": false,
 				"audio_output": false,
+				"voice": false,
+				"decision": false,
+				"embedding": true,
+				"image_generation": false,
+				"transcription": false,
+				"speech_synthesis": false,
 				"streaming": true,
 				"multilingual": false
 			},
@@ -3983,7 +3792,80 @@ export default {
 					"price": 45,
 					"override": null
 				},
-				"rank": 29
+				"rank": 24
+			}
+		},
+		{
+			"id": "@cf/baai/bge-reranker-base-v2",
+			"name": "bge-reranker-base-v2",
+			"author": "BAAI",
+			"task": "text-classification",
+			"description": "\"Different from embedding model, reranker uses question and document as input and directly output similarity instead of embedding. You can get a relevance score by inputting query and passage to the reranker. And the score can be mapped to a float value in [0,1] by sigmoid function.\\n\\n\"",
+			"context_window": null,
+			"max_output_tokens": null,
+			"modalities": {
+				"input": [
+					"text"
+				],
+				"output": [
+					"text"
+				]
+			},
+			"capabilities": {
+				"function_calling": false,
+				"reasoning": false,
+				"structured_output": false,
+				"vision": false,
+				"audio_input": false,
+				"audio_output": false,
+				"voice": false,
+				"decision": true,
+				"embedding": false,
+				"image_generation": false,
+				"transcription": false,
+				"speech_synthesis": false,
+				"streaming": true,
+				"multilingual": false
+			},
+			"pricing": {
+				"items": [],
+				"tokens": {},
+				"display": "—",
+				"source": null
+			},
+			"requires_paid": false,
+			"deprecated": false,
+			"free": true,
+			"free_daily_output_tokens": null,
+			"created_at": null,
+			"created_unix": null,
+			"docs_url": "https://developers.cloudflare.com/workers-ai/models/bge-reranker-base-v2/",
+			"openai_compatible": false,
+			"endpoints": [
+				"/v1/run"
+			],
+			"aliases": [
+				"@cf/baai/bge-reranker-base-v2",
+				"bge-reranker-base-v2"
+			],
+			"source": "docs-snapshot",
+			"performance": {
+				"score": 37.3,
+				"tier": "C",
+				"basis": [
+					"size unknown",
+					"context unknown",
+					"heuristic score"
+				],
+				"components": {
+					"size": 40,
+					"capability": 30,
+					"context": 30,
+					"recency": 45,
+					"price": 45,
+					"override": null
+				},
+				"rank": 25
 			}
 		},
 		{
@@ -4009,6 +3891,12 @@ export default {
 				"vision": false,
 				"audio_input": false,
 				"audio_output": false,
+				"voice": false,
+				"decision": false,
+				"embedding": true,
+				"image_generation": false,
+				"transcription": false,
+				"speech_synthesis": false,
 				"streaming": true,
 				"multilingual": false
 			},
@@ -4061,13 +3949,13 @@ export default {
 					"price": 45,
 					"override": null
 				},
-				"rank": 30
+				"rank": 26
 			}
 		},
 		{
 			"id": "@cf/huggingface/distilbert-sst-2-int8",
 			"name": "distilbert-sst-2-int8",
-			"author": "HuggingFace",
+			"author": "Hugging Face",
 			"task": "text-classification",
 			"description": "Distilled BERT model that was finetuned on SST-2 for sentiment classification",
 			"context_window": null,
@@ -4087,6 +3975,12 @@ export default {
 				"vision": false,
 				"audio_input": false,
 				"audio_output": false,
+				"voice": false,
+				"decision": true,
+				"embedding": false,
+				"image_generation": false,
+				"transcription": false,
+				"speech_synthesis": false,
 				"streaming": true,
 				"multilingual": false
 			},
@@ -4138,143 +4032,7 @@ export default {
 					"price": 45,
 					"override": null
 				},
-				"rank": 31
-			}
-		},
-		{
-			"id": "@cf/lykon/dreamshaper-8-lcm",
-			"name": "dreamshaper-8-lcm",
-			"author": "lykon",
-			"task": "text-to-image",
-			"description": "Stable Diffusion model that has been fine-tuned to be better at photorealism without sacrificing range.",
-			"context_window": null,
-			"max_output_tokens": null,
-			"modalities": {
-				"input": [
-					"text"
-				],
-				"output": [
-					"image"
-				]
-			},
-			"capabilities": {
-				"function_calling": false,
-				"reasoning": false,
-				"structured_output": false,
-				"vision": false,
-				"audio_input": false,
-				"audio_output": false,
-				"streaming": true,
-				"multilingual": false
-			},
-			"pricing": {
-				"items": [],
-				"tokens": {},
-				"display": "—",
-				"source": null
-			},
-			"requires_paid": false,
-			"deprecated": false,
-			"free": true,
-			"free_daily_output_tokens": null,
-			"created_at": null,
-			"created_unix": null,
-			"docs_url": "https://developers.cloudflare.com/workers-ai/models/dreamshaper-8-lcm/",
-			"openai_compatible": false,
-			"endpoints": [
-				"/v1/images/generations",
-				"/v1/run"
-			],
-			"aliases": [
-				"@cf/lykon/dreamshaper-8-lcm",
-				"dreamshaper-8-lcm"
-			],
-			"source": "docs-snapshot",
-			"performance": {
-				"score": 37.3,
-				"tier": "C",
-				"basis": [
-					"size unknown",
-					"context unknown",
-					"heuristic score"
-				],
-				"components": {
-					"size": 40,
-					"capability": 30,
-					"context": 30,
-					"recency": 45,
-					"price": 45,
-					"override": null
-				},
-				"rank": 32
-			}
-		},
-		{
-			"id": "@cf/google/embeddinggemma-300m",
-			"name": "embeddinggemma-300m",
-			"author": "Google",
-			"task": "text-embeddings",
-			"description": "EmbeddingGemma is a 300M parameter, state-of-the-art for its size, open embedding model from Google, built from Gemma 3 (with T5Gemma initialization) and the same research and technology used to create Gemini models. EmbeddingGemma produces vector representations of text, making it well-suited for search and retrieval tasks, including classification, clustering, and semantic similarity search. This model was trained with data in 100+ spoken languages.",
-			"context_window": null,
-			"max_output_tokens": null,
-			"modalities": {
-				"input": [
-					"text"
-				],
-				"output": [
-					"text"
-				]
-			},
-			"capabilities": {
-				"function_calling": false,
-				"reasoning": false,
-				"structured_output": false,
-				"vision": false,
-				"audio_input": false,
-				"audio_output": false,
-				"streaming": true,
-				"multilingual": false
-			},
-			"pricing": {
-				"items": [],
-				"tokens": {},
-				"display": "—",
-				"source": null
-			},
-			"requires_paid": false,
-			"deprecated": false,
-			"free": true,
-			"free_daily_output_tokens": null,
-			"created_at": null,
-			"created_unix": null,
-			"docs_url": "https://developers.cloudflare.com/workers-ai/models/embeddinggemma-300m/",
-			"openai_compatible": true,
-			"endpoints": [
-				"/v1/embeddings",
-				"/v1/run"
-			],
-			"aliases": [
-				"@cf/google/embeddinggemma-300m",
-				"embeddinggemma-300m"
-			],
-			"source": "docs-snapshot",
-			"performance": {
-				"score": 37.3,
-				"tier": "C",
-				"basis": [
-					"size unknown",
-					"context unknown",
-					"heuristic score"
-				],
-				"components": {
-					"size": 40,
-					"capability": 30,
-					"context": 30,
-					"recency": 45,
-					"price": 45,
-					"override": null
-				},
-				"rank": 33
+				"rank": 27
 			}
 		},
 		{
@@ -4300,6 +4058,12 @@ export default {
 				"vision": false,
 				"audio_input": false,
 				"audio_output": false,
+				"voice": false,
+				"decision": false,
+				"embedding": false,
+				"image_generation": true,
+				"transcription": false,
+				"speech_synthesis": false,
 				"streaming": true,
 				"multilingual": false
 			},
@@ -4355,7 +4119,7 @@ export default {
 					"price": 45,
 					"override": null
 				},
-				"rank": 34
+				"rank": 28
 			}
 		},
 		{
@@ -4381,6 +4145,12 @@ export default {
 				"vision": false,
 				"audio_input": false,
 				"audio_output": false,
+				"voice": false,
+				"decision": false,
+				"embedding": false,
+				"image_generation": true,
+				"transcription": false,
+				"speech_synthesis": false,
 				"streaming": true,
 				"multilingual": false
 			},
@@ -4436,7 +4206,7 @@ export default {
 					"price": 45,
 					"override": null
 				},
-				"rank": 35
+				"rank": 29
 			}
 		},
 		{
@@ -4462,6 +4232,12 @@ export default {
 				"vision": false,
 				"audio_input": false,
 				"audio_output": false,
+				"voice": false,
+				"decision": false,
+				"embedding": false,
+				"image_generation": true,
+				"transcription": false,
+				"speech_synthesis": false,
 				"streaming": true,
 				"multilingual": false
 			},
@@ -4517,7 +4293,7 @@ export default {
 					"price": 45,
 					"override": null
 				},
-				"rank": 36
+				"rank": 30
 			}
 		},
 		{
@@ -4543,6 +4319,12 @@ export default {
 				"vision": false,
 				"audio_input": false,
 				"audio_output": false,
+				"voice": false,
+				"decision": false,
+				"embedding": false,
+				"image_generation": true,
+				"transcription": false,
+				"speech_synthesis": false,
 				"streaming": true,
 				"multilingual": false
 			},
@@ -4598,81 +4380,7 @@ export default {
 					"price": 45,
 					"override": null
 				},
-				"rank": 37
-			}
-		},
-		{
-			"id": "@cf/pipecat-ai/smart-turn-v2",
-			"name": "smart-turn-v2",
-			"author": "Pipecat",
-			"task": "dumb-pipe",
-			"description": "An open source, community-driven, native audio turn detection model in 2nd version",
-			"context_window": null,
-			"max_output_tokens": null,
-			"modalities": {
-				"input": [
-					"text"
-				],
-				"output": [
-					"text"
-				]
-			},
-			"capabilities": {
-				"function_calling": false,
-				"reasoning": false,
-				"structured_output": false,
-				"vision": false,
-				"audio_input": false,
-				"audio_output": false,
-				"streaming": true,
-				"multilingual": false
-			},
-			"pricing": {
-				"items": [
-					{
-						"kind": "audio_minute",
-						"usd": 0.00033795,
-						"neurons": 0.51,
-						"unit": "per audio minute input"
-					}
-				],
-				"tokens": {},
-				"display": "$0.00033795 / audio minute",
-				"source": "https://developers.cloudflare.com/workers-ai/platform/pricing/index.md"
-			},
-			"requires_paid": false,
-			"deprecated": false,
-			"free": true,
-			"free_daily_output_tokens": null,
-			"created_at": null,
-			"created_unix": null,
-			"docs_url": "https://developers.cloudflare.com/workers-ai/models/smart-turn-v2/",
-			"openai_compatible": false,
-			"endpoints": [
-				"/v1/run"
-			],
-			"aliases": [
-				"@cf/pipecat-ai/smart-turn-v2",
-				"smart-turn-v2"
-			],
-			"source": "docs-snapshot",
-			"performance": {
-				"score": 37.3,
-				"tier": "C",
-				"basis": [
-					"size unknown",
-					"context unknown",
-					"heuristic score"
-				],
-				"components": {
-					"size": 40,
-					"capability": 30,
-					"context": 30,
-					"recency": 45,
-					"price": 45,
-					"override": null
-				},
-				"rank": 38
+				"rank": 31
 			}
 		},
 		{
@@ -4698,6 +4406,12 @@ export default {
 				"vision": false,
 				"audio_input": false,
 				"audio_output": false,
+				"voice": false,
+				"decision": true,
+				"embedding": false,
+				"image_generation": false,
+				"transcription": false,
+				"speech_synthesis": false,
 				"streaming": true,
 				"multilingual": false
 			},
@@ -4746,15 +4460,15 @@ export default {
 					"price": 45,
 					"override": null
 				},
-				"rank": 39
+				"rank": 32
 			}
 		},
 		{
-			"id": "@cf/stabilityai/stable-diffusion-xl-base-1.0",
-			"name": "stable-diffusion-xl-base-1.0",
-			"author": "Stability.ai",
-			"task": "text-to-image",
-			"description": "Diffusion-based text-to-image generative model by Stability AI. Generates and modify images based on text prompts.",
+			"id": "@cf/pipecat-ai/smart-turn-v2",
+			"name": "smart-turn-v2",
+			"author": "Pipecat",
+			"task": "dumb-pipe",
+			"description": "An open source, community-driven, native audio turn detection model in 2nd version",
 			"context_window": null,
 			"max_output_tokens": null,
 			"modalities": {
@@ -4762,7 +4476,7 @@ export default {
 					"text"
 				],
 				"output": [
-					"image"
+					"text"
 				]
 			},
 			"capabilities": {
@@ -4772,14 +4486,27 @@ export default {
 				"vision": false,
 				"audio_input": false,
 				"audio_output": false,
+				"voice": false,
+				"decision": false,
+				"embedding": false,
+				"image_generation": false,
+				"transcription": false,
+				"speech_synthesis": false,
 				"streaming": true,
 				"multilingual": false
 			},
 			"pricing": {
-				"items": [],
+				"items": [
+					{
+						"kind": "audio_minute",
+						"usd": 0.00033795,
+						"neurons": 0.51,
+						"unit": "per audio minute input"
+					}
+				],
 				"tokens": {},
-				"display": "—",
-				"source": null
+				"display": "$0.00033795 / audio minute",
+				"source": "https://developers.cloudflare.com/workers-ai/platform/pricing/index.md"
 			},
 			"requires_paid": false,
 			"deprecated": false,
@@ -4787,15 +4514,14 @@ export default {
 			"free_daily_output_tokens": null,
 			"created_at": null,
 			"created_unix": null,
-			"docs_url": "https://developers.cloudflare.com/workers-ai/models/stable-diffusion-xl-base-1.0/",
+			"docs_url": "https://developers.cloudflare.com/workers-ai/models/smart-turn-v2/",
 			"openai_compatible": false,
 			"endpoints": [
-				"/v1/images/generations",
 				"/v1/run"
 			],
 			"aliases": [
-				"@cf/stabilityai/stable-diffusion-xl-base-1.0",
-				"stable-diffusion-xl-base-1.0"
+				"@cf/pipecat-ai/smart-turn-v2",
+				"smart-turn-v2"
 			],
 			"source": "docs-snapshot",
 			"performance": {
@@ -4814,143 +4540,7 @@ export default {
 					"price": 45,
 					"override": null
 				},
-				"rank": 40
-			}
-		},
-		{
-			"id": "@cf/bytedance/stable-diffusion-xl-lightning",
-			"name": "stable-diffusion-xl-lightning",
-			"author": "ByteDance",
-			"task": "text-to-image",
-			"description": "SDXL-Lightning is a lightning-fast text-to-image generation model. It can generate high-quality 1024px images in a few steps.",
-			"context_window": null,
-			"max_output_tokens": null,
-			"modalities": {
-				"input": [
-					"text"
-				],
-				"output": [
-					"image"
-				]
-			},
-			"capabilities": {
-				"function_calling": false,
-				"reasoning": false,
-				"structured_output": false,
-				"vision": false,
-				"audio_input": false,
-				"audio_output": false,
-				"streaming": true,
-				"multilingual": false
-			},
-			"pricing": {
-				"items": [],
-				"tokens": {},
-				"display": "—",
-				"source": null
-			},
-			"requires_paid": false,
-			"deprecated": false,
-			"free": true,
-			"free_daily_output_tokens": null,
-			"created_at": null,
-			"created_unix": null,
-			"docs_url": "https://developers.cloudflare.com/workers-ai/models/stable-diffusion-xl-lightning/",
-			"openai_compatible": false,
-			"endpoints": [
-				"/v1/images/generations",
-				"/v1/run"
-			],
-			"aliases": [
-				"@cf/bytedance/stable-diffusion-xl-lightning",
-				"stable-diffusion-xl-lightning"
-			],
-			"source": "docs-snapshot",
-			"performance": {
-				"score": 37.3,
-				"tier": "C",
-				"basis": [
-					"size unknown",
-					"context unknown",
-					"heuristic score"
-				],
-				"components": {
-					"size": 40,
-					"capability": 30,
-					"context": 30,
-					"recency": 45,
-					"price": 45,
-					"override": null
-				},
-				"rank": 41
-			}
-		},
-		{
-			"id": "@cf/runwayml/stable-diffusion-v1-5-inpainting",
-			"name": "stable-diffusion-v1-5-inpainting",
-			"author": "RunwayML",
-			"task": "text-to-image",
-			"description": "Stable Diffusion Inpainting is a latent text-to-image diffusion model capable of generating photo-realistic images given any text input, with the extra capability of inpainting the pictures by using a mask.",
-			"context_window": null,
-			"max_output_tokens": null,
-			"modalities": {
-				"input": [
-					"text"
-				],
-				"output": [
-					"image"
-				]
-			},
-			"capabilities": {
-				"function_calling": false,
-				"reasoning": false,
-				"structured_output": false,
-				"vision": false,
-				"audio_input": false,
-				"audio_output": false,
-				"streaming": true,
-				"multilingual": false
-			},
-			"pricing": {
-				"items": [],
-				"tokens": {},
-				"display": "—",
-				"source": null
-			},
-			"requires_paid": false,
-			"deprecated": false,
-			"free": true,
-			"free_daily_output_tokens": null,
-			"created_at": null,
-			"created_unix": null,
-			"docs_url": "https://developers.cloudflare.com/workers-ai/models/stable-diffusion-v1-5-inpainting/",
-			"openai_compatible": false,
-			"endpoints": [
-				"/v1/images/generations",
-				"/v1/run"
-			],
-			"aliases": [
-				"@cf/runwayml/stable-diffusion-v1-5-inpainting",
-				"stable-diffusion-v1-5-inpainting"
-			],
-			"source": "docs-snapshot",
-			"performance": {
-				"score": 37.3,
-				"tier": "C",
-				"basis": [
-					"size unknown",
-					"context unknown",
-					"heuristic score"
-				],
-				"components": {
-					"size": 40,
-					"capability": 30,
-					"context": 30,
-					"recency": 45,
-					"price": 45,
-					"override": null
-				},
-				"rank": 42
+				"rank": 33
 			}
 		},
 		{
@@ -4976,6 +4566,12 @@ export default {
 				"vision": false,
 				"audio_input": false,
 				"audio_output": false,
+				"voice": false,
+				"decision": false,
+				"embedding": false,
+				"image_generation": false,
+				"transcription": false,
+				"speech_synthesis": false,
 				"streaming": true,
 				"multilingual": false
 			},
@@ -5038,16 +4634,16 @@ export default {
 					"price": 31,
 					"override": null
 				},
-				"rank": 43
+				"rank": 34
 			}
 		},
 		{
-			"id": "@cf/deepseek-ai/deepseek-r1-distill-qwen-32b",
-			"name": "deepseek-r1-distill-qwen-32b",
-			"author": "DeepSeek",
-			"task": "text-generation",
-			"description": "DeepSeek-R1-Distill-Qwen-32B is a model distilled from DeepSeek-R1 based on Qwen2.5. It outperforms OpenAI-o1-mini across various benchmarks, achieving new state-of-the-art results for dense models.",
-			"context_window": 80000,
+			"id": "@cf/google/embeddinggemma-2",
+			"name": "embeddinggemma-2",
+			"author": "Google",
+			"task": "multimodal-embeddings",
+			"description": "EmbeddingGemma 2 is an open multimodal embedding model built by Google DeepMind which maps text (incl. code), images, video, and audio inputs—and combinations thereof—into a single, unified 768-dimensional vector space.",
+			"context_window": 8192,
 			"max_output_tokens": null,
 			"modalities": {
 				"input": [
@@ -5059,11 +4655,17 @@ export default {
 			},
 			"capabilities": {
 				"function_calling": false,
-				"reasoning": true,
+				"reasoning": false,
 				"structured_output": false,
 				"vision": false,
 				"audio_input": false,
 				"audio_output": false,
+				"voice": false,
+				"decision": false,
+				"embedding": false,
+				"image_generation": false,
+				"transcription": false,
+				"speech_synthesis": false,
 				"streaming": true,
 				"multilingual": false
 			},
@@ -5071,61 +4673,51 @@ export default {
 				"items": [
 					{
 						"kind": "input_token",
-						"usd": 0.497,
-						"neurons": 45170,
+						"usd": 0.0017,
+						"neurons": 154,
 						"unit": "per M input tokens"
-					},
-					{
-						"kind": "output_token",
-						"usd": 4.881,
-						"neurons": 443756,
-						"unit": "per M output tokens"
 					}
 				],
 				"tokens": {
-					"input_usd_per_million": 0.497,
-					"input_neurons_per_million": 45170,
-					"output_usd_per_million": 4.881,
-					"output_neurons_per_million": 443756
+					"input_usd_per_million": 0.0017,
+					"input_neurons_per_million": 154
 				},
-				"display": "$0.497 / input · $4.881 / output",
+				"display": "$0.0017 / input",
 				"source": "https://developers.cloudflare.com/workers-ai/platform/pricing/index.md"
 			},
 			"requires_paid": false,
 			"deprecated": false,
 			"free": true,
-			"free_daily_output_tokens": 22534,
+			"free_daily_output_tokens": 64935064,
 			"created_at": null,
 			"created_unix": null,
-			"docs_url": "https://developers.cloudflare.com/workers-ai/models/deepseek-r1-distill-qwen-32b/",
-			"openai_compatible": true,
+			"docs_url": "https://developers.cloudflare.com/workers-ai/models/embeddinggemma-2/",
+			"openai_compatible": false,
 			"endpoints": [
-				"/v1/chat/completions",
 				"/v1/run"
 			],
 			"aliases": [
-				"@cf/deepseek-ai/deepseek-r1-distill-qwen-32b",
-				"deepseek-r1-distill-qwen-32b"
+				"@cf/google/embeddinggemma-2",
+				"embeddinggemma-2"
 			],
 			"source": "docs-snapshot",
 			"performance": {
-				"score": 35.4,
-				"tier": "C",
+				"score": 34.7,
+				"tier": "D",
 				"basis": [
-					"32B parameters",
-					"80k context",
-					"reasoning",
+					"size unknown",
+					"8k context",
 					"heuristic score"
 				],
 				"components": {
-					"size": 0,
-					"capability": 50,
-					"context": 54,
+					"size": 40,
+					"capability": 30,
+					"context": 13,
 					"recency": 45,
-					"price": 80,
+					"price": 45,
 					"override": null
 				},
-				"rank": 44
+				"rank": 35
 			}
 		},
 		{
@@ -5151,6 +4743,12 @@ export default {
 				"vision": false,
 				"audio_input": false,
 				"audio_output": false,
+				"voice": false,
+				"decision": false,
+				"embedding": false,
+				"image_generation": false,
+				"transcription": false,
+				"speech_synthesis": false,
 				"streaming": true,
 				"multilingual": true
 			},
@@ -5194,7 +4792,7 @@ export default {
 					"price": 45,
 					"override": null
 				},
-				"rank": 45
+				"rank": 36
 			}
 		},
 		{
@@ -5220,6 +4818,12 @@ export default {
 				"vision": true,
 				"audio_input": false,
 				"audio_output": false,
+				"voice": false,
+				"decision": false,
+				"embedding": false,
+				"image_generation": false,
+				"transcription": false,
+				"speech_synthesis": false,
 				"streaming": true,
 				"multilingual": false
 			},
@@ -5281,7 +4885,7 @@ export default {
 					"price": 53,
 					"override": null
 				},
-				"rank": 46
+				"rank": 37
 			}
 		},
 		{
@@ -5307,6 +4911,12 @@ export default {
 				"vision": false,
 				"audio_input": false,
 				"audio_output": false,
+				"voice": false,
+				"decision": false,
+				"embedding": false,
+				"image_generation": false,
+				"transcription": false,
+				"speech_synthesis": false,
 				"streaming": true,
 				"multilingual": false
 			},
@@ -5368,7 +4978,7 @@ export default {
 					"price": 50,
 					"override": null
 				},
-				"rank": 47
+				"rank": 38
 			}
 		},
 		{
@@ -5394,6 +5004,12 @@ export default {
 				"vision": false,
 				"audio_input": false,
 				"audio_output": false,
+				"voice": false,
+				"decision": false,
+				"embedding": false,
+				"image_generation": false,
+				"transcription": false,
+				"speech_synthesis": false,
 				"streaming": true,
 				"multilingual": false
 			},
@@ -5455,101 +5071,13 @@ export default {
 					"price": 46,
 					"override": null
 				},
-				"rank": 48
-			}
-		},
-		{
-			"id": "@cf/qwen/qwen3-30b-a3b-fp8",
-			"name": "qwen3-30b-a3b-fp8",
-			"author": "Qwen",
-			"task": "text-generation",
-			"description": "Qwen3 is the latest generation of large language models in Qwen series, offering a comprehensive suite of dense and mixture-of-experts (MoE) models. Built upon extensive training, Qwen3 delivers groundbreaking advancements in reasoning, instruction-following, agent capabilities, and multilingual support.",
-			"context_window": 32768,
-			"max_output_tokens": null,
-			"modalities": {
-				"input": [
-					"text"
-				],
-				"output": [
-					"text"
-				]
-			},
-			"capabilities": {
-				"function_calling": true,
-				"reasoning": true,
-				"structured_output": false,
-				"vision": false,
-				"audio_input": false,
-				"audio_output": false,
-				"streaming": true,
-				"multilingual": true
-			},
-			"pricing": {
-				"items": [
-					{
-						"kind": "input_token",
-						"usd": 0.051,
-						"neurons": 4625,
-						"unit": "per M input tokens"
-					},
-					{
-						"kind": "output_token",
-						"usd": 0.335,
-						"neurons": 30475,
-						"unit": "per M output tokens"
-					}
-				],
-				"tokens": {
-					"input_usd_per_million": 0.051,
-					"input_neurons_per_million": 4625,
-					"output_usd_per_million": 0.335,
-					"output_neurons_per_million": 30475
-				},
-				"display": "$0.051 / input · $0.335 / output",
-				"source": "https://developers.cloudflare.com/workers-ai/platform/pricing/index.md"
-			},
-			"requires_paid": false,
-			"deprecated": false,
-			"free": true,
-			"free_daily_output_tokens": 328137,
-			"created_at": null,
-			"created_unix": null,
-			"docs_url": "https://developers.cloudflare.com/workers-ai/models/qwen3-30b-a3b-fp8/",
-			"openai_compatible": true,
-			"endpoints": [
-				"/v1/chat/completions",
-				"/v1/run"
-			],
-			"aliases": [
-				"@cf/qwen/qwen3-30b-a3b-fp8",
-				"qwen3-30b-a3b-fp8"
-			],
-			"source": "docs-snapshot",
-			"performance": {
-				"score": 32.8,
-				"tier": "D",
-				"basis": [
-					"3B active",
-					"33k context",
-					"reasoning",
-					"tools",
-					"heuristic score"
-				],
-				"components": {
-					"size": 0,
-					"capability": 68,
-					"context": 38,
-					"recency": 45,
-					"price": 33,
-					"override": null
-				},
-				"rank": 49
+				"rank": 39
 			}
 		},
 		{
 			"id": "@cf/mistralai/mistral-small-3.1-24b-instruct",
 			"name": "mistral-small-3.1-24b-instruct",
-			"author": "MistralAI",
+			"author": "Mistral",
 			"task": "text-generation",
 			"description": "Building upon Mistral Small 3 (2501), Mistral Small 3.1 (2503) adds state-of-the-art vision understanding and enhances long context capabilities up to 128k tokens without compromising text performance. With 24 billion parameters, this model achieves top-tier capabilities in both text and vision tasks.",
 			"context_window": 128000,
@@ -5569,6 +5097,12 @@ export default {
 				"vision": false,
 				"audio_input": false,
 				"audio_output": false,
+				"voice": false,
+				"decision": false,
+				"embedding": false,
+				"image_generation": false,
+				"transcription": false,
+				"speech_synthesis": false,
 				"streaming": true,
 				"multilingual": false
 			},
@@ -5630,7 +5164,7 @@ export default {
 					"price": 42,
 					"override": null
 				},
-				"rank": 50
+				"rank": 40
 			}
 		},
 		{
@@ -5656,6 +5190,12 @@ export default {
 				"vision": false,
 				"audio_input": false,
 				"audio_output": false,
+				"voice": false,
+				"decision": false,
+				"embedding": false,
+				"image_generation": false,
+				"transcription": false,
+				"speech_synthesis": false,
 				"streaming": true,
 				"multilingual": false
 			},
@@ -5717,94 +5257,7 @@ export default {
 					"price": 67,
 					"override": null
 				},
-				"rank": 51
-			}
-		},
-		{
-			"id": "@cf/qwen/qwq-32b",
-			"name": "qwq-32b",
-			"author": "Qwen",
-			"task": "text-generation",
-			"description": "QwQ is the reasoning model of the Qwen series. Compared with conventional instruction-tuned models, QwQ, which is capable of thinking and reasoning, can achieve significantly enhanced performance in downstream tasks, especially hard problems. QwQ-32B is the medium-sized reasoning model, which is capable of achieving competitive performance against state-of-the-art reasoning models, e.g., DeepSeek-R1, o1-mini.",
-			"context_window": 24000,
-			"max_output_tokens": null,
-			"modalities": {
-				"input": [
-					"text"
-				],
-				"output": [
-					"text"
-				]
-			},
-			"capabilities": {
-				"function_calling": false,
-				"reasoning": true,
-				"structured_output": false,
-				"vision": false,
-				"audio_input": false,
-				"audio_output": false,
-				"streaming": true,
-				"multilingual": false
-			},
-			"pricing": {
-				"items": [
-					{
-						"kind": "input_token",
-						"usd": 0.66,
-						"neurons": 60000,
-						"unit": "per M input tokens"
-					},
-					{
-						"kind": "output_token",
-						"usd": 1,
-						"neurons": 90909,
-						"unit": "per M output tokens"
-					}
-				],
-				"tokens": {
-					"input_usd_per_million": 0.66,
-					"input_neurons_per_million": 60000,
-					"output_usd_per_million": 1,
-					"output_neurons_per_million": 90909
-				},
-				"display": "$0.66 / input · $1 / output",
-				"source": "https://developers.cloudflare.com/workers-ai/platform/pricing/index.md"
-			},
-			"requires_paid": false,
-			"deprecated": false,
-			"free": true,
-			"free_daily_output_tokens": 110000,
-			"created_at": null,
-			"created_unix": null,
-			"docs_url": "https://developers.cloudflare.com/workers-ai/models/qwq-32b/",
-			"openai_compatible": true,
-			"endpoints": [
-				"/v1/chat/completions",
-				"/v1/run"
-			],
-			"aliases": [
-				"@cf/qwen/qwq-32b",
-				"qwq-32b"
-			],
-			"source": "docs-snapshot",
-			"performance": {
-				"score": 29.4,
-				"tier": "D",
-				"basis": [
-					"32B parameters",
-					"24k context",
-					"reasoning",
-					"heuristic score"
-				],
-				"components": {
-					"size": 0,
-					"capability": 50,
-					"context": 32,
-					"recency": 45,
-					"price": 53,
-					"override": null
-				},
-				"rank": 52
+				"rank": 41
 			}
 		},
 		{
@@ -5830,6 +5283,12 @@ export default {
 				"vision": false,
 				"audio_input": false,
 				"audio_output": false,
+				"voice": false,
+				"decision": false,
+				"embedding": false,
+				"image_generation": false,
+				"transcription": false,
+				"speech_synthesis": false,
 				"streaming": true,
 				"multilingual": false
 			},
@@ -5873,7 +5332,7 @@ export default {
 					"price": 45,
 					"override": null
 				},
-				"rank": 53
+				"rank": 42
 			}
 		},
 		{
@@ -5899,6 +5358,12 @@ export default {
 				"vision": false,
 				"audio_input": false,
 				"audio_output": false,
+				"voice": false,
+				"decision": false,
+				"embedding": false,
+				"image_generation": false,
+				"transcription": false,
+				"speech_synthesis": false,
 				"streaming": true,
 				"multilingual": false
 			},
@@ -5959,7 +5424,7 @@ export default {
 					"price": 42,
 					"override": null
 				},
-				"rank": 54
+				"rank": 43
 			}
 		},
 		{
@@ -5985,6 +5450,12 @@ export default {
 				"vision": false,
 				"audio_input": false,
 				"audio_output": false,
+				"voice": false,
+				"decision": false,
+				"embedding": false,
+				"image_generation": false,
+				"transcription": false,
+				"speech_synthesis": false,
 				"streaming": true,
 				"multilingual": false
 			},
@@ -6037,7 +5508,7 @@ export default {
 					"price": 45,
 					"override": null
 				},
-				"rank": 55
+				"rank": 44
 			}
 		},
 		{
@@ -6063,6 +5534,12 @@ export default {
 				"vision": false,
 				"audio_input": false,
 				"audio_output": false,
+				"voice": false,
+				"decision": false,
+				"embedding": false,
+				"image_generation": false,
+				"transcription": false,
+				"speech_synthesis": false,
 				"streaming": true,
 				"multilingual": false
 			},
@@ -6115,161 +5592,7 @@ export default {
 					"price": 45,
 					"override": null
 				},
-				"rank": 56
-			}
-		},
-		{
-			"id": "@cf/llava-hf/llava-1.5-7b-hf",
-			"name": "llava-1.5-7b-hf",
-			"author": "llava-hf",
-			"task": "image-to-text",
-			"description": "LLaVA is an open-source chatbot trained by fine-tuning LLaMA/Vicuna on GPT-generated multimodal instruction-following data. It is an auto-regressive language model, based on the transformer architecture.",
-			"context_window": null,
-			"max_output_tokens": null,
-			"modalities": {
-				"input": [
-					"image"
-				],
-				"output": [
-					"text"
-				]
-			},
-			"capabilities": {
-				"function_calling": false,
-				"reasoning": false,
-				"structured_output": false,
-				"vision": true,
-				"audio_input": false,
-				"audio_output": false,
-				"streaming": true,
-				"multilingual": false
-			},
-			"pricing": {
-				"items": [],
-				"tokens": {},
-				"display": "—",
-				"source": null
-			},
-			"requires_paid": false,
-			"deprecated": false,
-			"free": true,
-			"free_daily_output_tokens": null,
-			"created_at": null,
-			"created_unix": null,
-			"docs_url": "https://developers.cloudflare.com/workers-ai/models/llava-1.5-7b-hf/",
-			"openai_compatible": false,
-			"endpoints": [
-				"/v1/run"
-			],
-			"aliases": [
-				"@cf/llava-hf/llava-1.5-7b-hf",
-				"llava-1.5-7b-hf"
-			],
-			"source": "docs-snapshot",
-			"performance": {
-				"score": 25.8,
-				"tier": "D",
-				"basis": [
-					"7B parameters",
-					"context unknown",
-					"vision",
-					"heuristic score"
-				],
-				"components": {
-					"size": 0,
-					"capability": 40,
-					"context": 30,
-					"recency": 45,
-					"price": 45,
-					"override": null
-				},
-				"rank": 57
-			}
-		},
-		{
-			"id": "@cf/meta/llama-3.2-3b-instruct",
-			"name": "llama-3.2-3b-instruct",
-			"author": "Meta",
-			"task": "text-generation",
-			"description": "The Llama 3.2 instruction-tuned text only models are optimized for multilingual dialogue use cases, including agentic retrieval and summarization tasks.",
-			"context_window": 80000,
-			"max_output_tokens": null,
-			"modalities": {
-				"input": [
-					"text"
-				],
-				"output": [
-					"text"
-				]
-			},
-			"capabilities": {
-				"function_calling": false,
-				"reasoning": false,
-				"structured_output": false,
-				"vision": false,
-				"audio_input": false,
-				"audio_output": false,
-				"streaming": true,
-				"multilingual": true
-			},
-			"pricing": {
-				"items": [
-					{
-						"kind": "input_token",
-						"usd": 0.051,
-						"neurons": 4625,
-						"unit": "per M input tokens"
-					},
-					{
-						"kind": "output_token",
-						"usd": 0.335,
-						"neurons": 30475,
-						"unit": "per M output tokens"
-					}
-				],
-				"tokens": {
-					"input_usd_per_million": 0.051,
-					"input_neurons_per_million": 4625,
-					"output_usd_per_million": 0.335,
-					"output_neurons_per_million": 30475
-				},
-				"display": "$0.051 / input · $0.335 / output",
-				"source": "https://developers.cloudflare.com/workers-ai/platform/pricing/index.md"
-			},
-			"requires_paid": false,
-			"deprecated": false,
-			"free": true,
-			"free_daily_output_tokens": 328137,
-			"created_at": null,
-			"created_unix": null,
-			"docs_url": "https://developers.cloudflare.com/workers-ai/models/llama-3.2-3b-instruct/",
-			"openai_compatible": true,
-			"endpoints": [
-				"/v1/chat/completions",
-				"/v1/run"
-			],
-			"aliases": [
-				"@cf/meta/llama-3.2-3b-instruct",
-				"llama-3.2-3b-instruct"
-			],
-			"source": "docs-snapshot",
-			"performance": {
-				"score": 25.7,
-				"tier": "D",
-				"basis": [
-					"3B parameters",
-					"80k context",
-					"heuristic score"
-				],
-				"components": {
-					"size": 0,
-					"capability": 30,
-					"context": 54,
-					"recency": 45,
-					"price": 33,
-					"override": null
-				},
-				"rank": 58
+				"rank": 45
 			}
 		},
 		{
@@ -6295,6 +5618,12 @@ export default {
 				"vision": false,
 				"audio_input": false,
 				"audio_output": false,
+				"voice": false,
+				"decision": false,
+				"embedding": false,
+				"image_generation": false,
+				"transcription": false,
+				"speech_synthesis": false,
 				"streaming": true,
 				"multilingual": false
 			},
@@ -6355,93 +5684,7 @@ export default {
 					"price": 53,
 					"override": null
 				},
-				"rank": 59
-			}
-		},
-		{
-			"id": "@cf/meta/llama-3.2-1b-instruct",
-			"name": "llama-3.2-1b-instruct",
-			"author": "Meta",
-			"task": "text-generation",
-			"description": "The Llama 3.2 instruction-tuned text only models are optimized for multilingual dialogue use cases, including agentic retrieval and summarization tasks.",
-			"context_window": 60000,
-			"max_output_tokens": null,
-			"modalities": {
-				"input": [
-					"text"
-				],
-				"output": [
-					"text"
-				]
-			},
-			"capabilities": {
-				"function_calling": false,
-				"reasoning": false,
-				"structured_output": false,
-				"vision": false,
-				"audio_input": false,
-				"audio_output": false,
-				"streaming": true,
-				"multilingual": true
-			},
-			"pricing": {
-				"items": [
-					{
-						"kind": "input_token",
-						"usd": 0.027,
-						"neurons": 2457,
-						"unit": "per M input tokens"
-					},
-					{
-						"kind": "output_token",
-						"usd": 0.201,
-						"neurons": 18252,
-						"unit": "per M output tokens"
-					}
-				],
-				"tokens": {
-					"input_usd_per_million": 0.027,
-					"input_neurons_per_million": 2457,
-					"output_usd_per_million": 0.201,
-					"output_neurons_per_million": 18252
-				},
-				"display": "$0.027 / input · $0.201 / output",
-				"source": "https://developers.cloudflare.com/workers-ai/platform/pricing/index.md"
-			},
-			"requires_paid": false,
-			"deprecated": false,
-			"free": true,
-			"free_daily_output_tokens": 547885,
-			"created_at": null,
-			"created_unix": null,
-			"docs_url": "https://developers.cloudflare.com/workers-ai/models/llama-3.2-1b-instruct/",
-			"openai_compatible": true,
-			"endpoints": [
-				"/v1/chat/completions",
-				"/v1/run"
-			],
-			"aliases": [
-				"@cf/meta/llama-3.2-1b-instruct",
-				"llama-3.2-1b-instruct"
-			],
-			"source": "docs-snapshot",
-			"performance": {
-				"score": 24,
-				"tier": "D",
-				"basis": [
-					"1B parameters",
-					"60k context",
-					"heuristic score"
-				],
-				"components": {
-					"size": 0,
-					"capability": 30,
-					"context": 49,
-					"recency": 45,
-					"price": 24,
-					"override": null
-				},
-				"rank": 60
+				"rank": 46
 			}
 		},
 		{
@@ -6467,6 +5710,12 @@ export default {
 				"vision": false,
 				"audio_input": false,
 				"audio_output": false,
+				"voice": false,
+				"decision": false,
+				"embedding": false,
+				"image_generation": false,
+				"transcription": false,
+				"speech_synthesis": false,
 				"streaming": true,
 				"multilingual": false
 			},
@@ -6527,7 +5776,7 @@ export default {
 					"price": 0,
 					"override": null
 				},
-				"rank": 61
+				"rank": 47
 			}
 		},
 		{
@@ -6553,6 +5802,12 @@ export default {
 				"vision": false,
 				"audio_input": false,
 				"audio_output": false,
+				"voice": false,
+				"decision": false,
+				"embedding": false,
+				"image_generation": false,
+				"transcription": false,
+				"speech_synthesis": false,
 				"streaming": true,
 				"multilingual": false
 			},
@@ -6605,7 +5860,7 @@ export default {
 					"price": 45,
 					"override": null
 				},
-				"rank": 62
+				"rank": 48
 			}
 		},
 		{
@@ -6631,26 +5886,38 @@ export default {
 				"vision": false,
 				"audio_input": false,
 				"audio_output": false,
+				"voice": false,
+				"decision": false,
+				"embedding": false,
+				"image_generation": true,
+				"transcription": false,
+				"speech_synthesis": false,
 				"streaming": true,
 				"multilingual": false
 			},
 			"pricing": {
 				"items": [
 					{
-						"kind": "image_tile",
-						"usd": 0.000059,
-						"neurons": 5.37,
-						"unit": "per input 512x512 tile"
+						"kind": "image_megapixel",
+						"usd": 0.001146,
+						"neurons": 104.2,
+						"unit": "per first MP (1024x1024)"
 					},
 					{
-						"kind": "image_tile",
-						"usd": 0.000287,
-						"neurons": 26.05,
-						"unit": "per output 512x512 tile"
+						"kind": "image_megapixel",
+						"usd": 0.001146,
+						"neurons": 104.2,
+						"unit": "per subsequent MP"
+					},
+					{
+						"kind": "image",
+						"usd": 0.000236,
+						"neurons": 21.48,
+						"unit": "per input image MP"
 					}
 				],
 				"tokens": {},
-				"display": "$0.000059 / tile · $0.000287 / tile",
+				"display": "$0.001146 / MP · $0.001146 / MP · $0.000236 / image",
 				"source": "https://developers.cloudflare.com/workers-ai/platform/pricing/index.md"
 			},
 			"requires_paid": false,
@@ -6686,7 +5953,7 @@ export default {
 					"price": 45,
 					"override": null
 				},
-				"rank": 63
+				"rank": 49
 			}
 		},
 		{
@@ -6712,6 +5979,12 @@ export default {
 				"vision": false,
 				"audio_input": false,
 				"audio_output": false,
+				"voice": false,
+				"decision": false,
+				"embedding": false,
+				"image_generation": true,
+				"transcription": false,
+				"speech_synthesis": false,
 				"streaming": true,
 				"multilingual": false
 			},
@@ -6773,7 +6046,7 @@ export default {
 					"price": 45,
 					"override": null
 				},
-				"rank": 64
+				"rank": 50
 			}
 		},
 		{
@@ -6799,6 +6072,12 @@ export default {
 				"vision": false,
 				"audio_input": false,
 				"audio_output": false,
+				"voice": false,
+				"decision": false,
+				"embedding": true,
+				"image_generation": false,
+				"transcription": false,
+				"speech_synthesis": false,
 				"streaming": true,
 				"multilingual": false
 			},
@@ -6851,99 +6130,13 @@ export default {
 					"price": 45,
 					"override": null
 				},
-				"rank": 65
-			}
-		},
-		{
-			"id": "@cf/meta/llama-3.1-8b-instruct-fp8",
-			"name": "llama-3.1-8b-instruct-fp8",
-			"author": "Meta",
-			"task": "text-generation",
-			"description": "Llama 3.1 8B quantized to FP8 precision",
-			"context_window": 32000,
-			"max_output_tokens": null,
-			"modalities": {
-				"input": [
-					"text"
-				],
-				"output": [
-					"text"
-				]
-			},
-			"capabilities": {
-				"function_calling": false,
-				"reasoning": false,
-				"structured_output": false,
-				"vision": false,
-				"audio_input": false,
-				"audio_output": false,
-				"streaming": true,
-				"multilingual": false
-			},
-			"pricing": {
-				"items": [
-					{
-						"kind": "input_token",
-						"usd": 0.152,
-						"neurons": 13778,
-						"unit": "per M input tokens"
-					},
-					{
-						"kind": "output_token",
-						"usd": 0.287,
-						"neurons": 26128,
-						"unit": "per M output tokens"
-					}
-				],
-				"tokens": {
-					"input_usd_per_million": 0.152,
-					"input_neurons_per_million": 13778,
-					"output_usd_per_million": 0.287,
-					"output_neurons_per_million": 26128
-				},
-				"display": "$0.152 / input · $0.287 / output",
-				"source": "https://developers.cloudflare.com/workers-ai/platform/pricing/index.md"
-			},
-			"requires_paid": false,
-			"deprecated": false,
-			"free": true,
-			"free_daily_output_tokens": 382731,
-			"created_at": null,
-			"created_unix": null,
-			"docs_url": "https://developers.cloudflare.com/workers-ai/models/llama-3.1-8b-instruct-fp8/",
-			"openai_compatible": true,
-			"endpoints": [
-				"/v1/chat/completions",
-				"/v1/run"
-			],
-			"aliases": [
-				"@cf/meta/llama-3.1-8b-instruct-fp8",
-				"llama-3.1-8b-instruct-fp8"
-			],
-			"source": "docs-snapshot",
-			"performance": {
-				"score": 23,
-				"tier": "D",
-				"basis": [
-					"8B parameters",
-					"32k context",
-					"heuristic score"
-				],
-				"components": {
-					"size": 0,
-					"capability": 30,
-					"context": 38,
-					"recency": 45,
-					"price": 31,
-					"override": null
-				},
-				"rank": 66
+				"rank": 51
 			}
 		},
 		{
 			"id": "@cf/mistral/mistral-7b-instruct-v0.2-lora",
 			"name": "mistral-7b-instruct-v0.2-lora",
-			"author": "MistralAI",
+			"author": "Mistral",
 			"task": "text-generation",
 			"description": "The Mistral-7B-Instruct-v0.2 Large Language Model (LLM) is an instruct fine-tuned version of the Mistral-7B-v0.2.",
 			"context_window": 15000,
@@ -6963,6 +6156,12 @@ export default {
 				"vision": false,
 				"audio_input": false,
 				"audio_output": false,
+				"voice": false,
+				"decision": false,
+				"embedding": false,
+				"image_generation": false,
+				"transcription": false,
+				"speech_synthesis": false,
 				"streaming": true,
 				"multilingual": false
 			},
@@ -7005,7 +6204,7 @@ export default {
 					"price": 45,
 					"override": null
 				},
-				"rank": 67
+				"rank": 52
 			}
 		},
 		{
@@ -7031,6 +6230,12 @@ export default {
 				"vision": false,
 				"audio_input": false,
 				"audio_output": false,
+				"voice": false,
+				"decision": false,
+				"embedding": false,
+				"image_generation": false,
+				"transcription": false,
+				"speech_synthesis": false,
 				"streaming": true,
 				"multilingual": true
 			},
@@ -7090,7 +6295,7 @@ export default {
 					"price": 34,
 					"override": null
 				},
-				"rank": 68
+				"rank": 53
 			}
 		},
 		{
@@ -7116,6 +6321,12 @@ export default {
 				"vision": false,
 				"audio_input": false,
 				"audio_output": false,
+				"voice": false,
+				"decision": false,
+				"embedding": false,
+				"image_generation": false,
+				"transcription": false,
+				"speech_synthesis": false,
 				"streaming": true,
 				"multilingual": true
 			},
@@ -7175,143 +6386,7 @@ export default {
 					"price": 34,
 					"override": null
 				},
-				"rank": 69
-			}
-		},
-		{
-			"id": "@cf/google/gemma-2b-it-lora",
-			"name": "gemma-2b-it-lora",
-			"author": "Google",
-			"task": "text-generation",
-			"description": "This is a Gemma-2B base model that Cloudflare dedicates for inference with LoRA adapters. Gemma is a family of lightweight, state-of-the-art open models from Google, built from the same research and technology used to create the Gemini models.",
-			"context_window": 8192,
-			"max_output_tokens": null,
-			"modalities": {
-				"input": [
-					"text"
-				],
-				"output": [
-					"text"
-				]
-			},
-			"capabilities": {
-				"function_calling": false,
-				"reasoning": false,
-				"structured_output": false,
-				"vision": false,
-				"audio_input": false,
-				"audio_output": false,
-				"streaming": true,
-				"multilingual": false
-			},
-			"pricing": {
-				"items": [],
-				"tokens": {},
-				"display": "—",
-				"source": null
-			},
-			"requires_paid": false,
-			"deprecated": false,
-			"free": true,
-			"free_daily_output_tokens": null,
-			"created_at": null,
-			"created_unix": null,
-			"docs_url": "https://developers.cloudflare.com/workers-ai/models/gemma-2b-it-lora/",
-			"openai_compatible": true,
-			"endpoints": [
-				"/v1/chat/completions",
-				"/v1/run"
-			],
-			"aliases": [
-				"@cf/google/gemma-2b-it-lora",
-				"gemma-2b-it-lora"
-			],
-			"source": "docs-snapshot",
-			"performance": {
-				"score": 20.7,
-				"tier": "D",
-				"basis": [
-					"2B parameters",
-					"8k context",
-					"heuristic score"
-				],
-				"components": {
-					"size": 0,
-					"capability": 30,
-					"context": 13,
-					"recency": 45,
-					"price": 45,
-					"override": null
-				},
-				"rank": 70
-			}
-		},
-		{
-			"id": "@cf/meta-llama/llama-2-7b-chat-hf-lora",
-			"name": "llama-2-7b-chat-hf-lora",
-			"author": "Meta",
-			"task": "text-generation",
-			"description": "\"This is a Llama2 base model that Cloudflare dedicated for inference with LoRA adapters. Llama 2 is a collection of pretrained and fine-tuned generative text models ranging in scale from 7 billion to 70 billion parameters. This is the repository for the 7B fine-tuned model, optimized for dialogue use cases and converted for the Hugging Face Transformers format. \"",
-			"context_window": 8192,
-			"max_output_tokens": null,
-			"modalities": {
-				"input": [
-					"text"
-				],
-				"output": [
-					"text"
-				]
-			},
-			"capabilities": {
-				"function_calling": false,
-				"reasoning": false,
-				"structured_output": false,
-				"vision": false,
-				"audio_input": false,
-				"audio_output": false,
-				"streaming": true,
-				"multilingual": false
-			},
-			"pricing": {
-				"items": [],
-				"tokens": {},
-				"display": "—",
-				"source": null
-			},
-			"requires_paid": false,
-			"deprecated": false,
-			"free": true,
-			"free_daily_output_tokens": null,
-			"created_at": null,
-			"created_unix": null,
-			"docs_url": "https://developers.cloudflare.com/workers-ai/models/llama-2-7b-chat-hf-lora/",
-			"openai_compatible": true,
-			"endpoints": [
-				"/v1/chat/completions",
-				"/v1/run"
-			],
-			"aliases": [
-				"@cf/meta-llama/llama-2-7b-chat-hf-lora",
-				"llama-2-7b-chat-hf-lora"
-			],
-			"source": "docs-snapshot",
-			"performance": {
-				"score": 20.7,
-				"tier": "D",
-				"basis": [
-					"7B parameters",
-					"8k context",
-					"heuristic score"
-				],
-				"components": {
-					"size": 0,
-					"capability": 30,
-					"context": 13,
-					"recency": 45,
-					"price": 45,
-					"override": null
-				},
-				"rank": 71
+				"rank": 54
 			}
 		},
 		{
@@ -7337,6 +6412,12 @@ export default {
 				"vision": false,
 				"audio_input": false,
 				"audio_output": false,
+				"voice": false,
+				"decision": false,
+				"embedding": true,
+				"image_generation": false,
+				"transcription": false,
+				"speech_synthesis": false,
 				"streaming": true,
 				"multilingual": false
 			},
@@ -7389,75 +6470,7 @@ export default {
 					"price": 45,
 					"override": null
 				},
-				"rank": 72
-			}
-		},
-		{
-			"id": "@cf/google/gemma-7b-it-lora",
-			"name": "gemma-7b-it-lora",
-			"author": "Google",
-			"task": "text-generation",
-			"description": "\"  This is a Gemma-7B base model that Cloudflare dedicates for inference with LoRA adapters. Gemma is a family of lightweight, state-of-the-art open models from Google, built from the same research and technology used to create the Gemini models.\"",
-			"context_window": 3500,
-			"max_output_tokens": null,
-			"modalities": {
-				"input": [
-					"text"
-				],
-				"output": [
-					"text"
-				]
-			},
-			"capabilities": {
-				"function_calling": false,
-				"reasoning": false,
-				"structured_output": false,
-				"vision": false,
-				"audio_input": false,
-				"audio_output": false,
-				"streaming": true,
-				"multilingual": false
-			},
-			"pricing": {
-				"items": [],
-				"tokens": {},
-				"display": "—",
-				"source": null
-			},
-			"requires_paid": false,
-			"deprecated": false,
-			"free": true,
-			"free_daily_output_tokens": null,
-			"created_at": null,
-			"created_unix": null,
-			"docs_url": "https://developers.cloudflare.com/workers-ai/models/gemma-7b-it-lora/",
-			"openai_compatible": true,
-			"endpoints": [
-				"/v1/chat/completions",
-				"/v1/run"
-			],
-			"aliases": [
-				"@cf/google/gemma-7b-it-lora",
-				"gemma-7b-it-lora"
-			],
-			"source": "docs-snapshot",
-			"performance": {
-				"score": 18.8,
-				"tier": "D",
-				"basis": [
-					"7B parameters",
-					"4k context",
-					"heuristic score"
-				],
-				"components": {
-					"size": 0,
-					"capability": 30,
-					"context": 0,
-					"recency": 45,
-					"price": 45,
-					"override": null
-				},
-				"rank": 73
+				"rank": 55
 			}
 		}
 	]

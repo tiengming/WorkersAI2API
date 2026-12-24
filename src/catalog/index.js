@@ -4,7 +4,7 @@ import { normalizeModel } from './normalize.js';
 import { rankModels, shortModelId } from './ranking.js';
 import snapshot from '../data/catalog-snapshot.js';
 
-const CATALOG_KEY = 'catalog:cache:v3';
+const CATALOG_KEY = 'catalog:cache:v4';
 const PRICING_KEY = 'pricing:cache:v2';
 const CATALOG_TTL_MS = 15 * 60 * 1000;
 const PRICING_TTL_MS = 6 * 60 * 60 * 1000;
@@ -51,15 +51,46 @@ async function fetchModelsPage(account, page, format) {
 			Accept: 'application/json',
 		},
 	});
-	return Array.isArray(data.result) ? data.result : (Array.isArray(data.data) ? data.data : []);
+	const models = Array.isArray(data.result) ? data.result : (Array.isArray(data.data) ? data.data : []);
+	return { models, info: data.result_info || data.resultInfo || null };
 }
 
+/**
+ * The Workers AI model search endpoint currently returns ~300 models for
+ * accounts with access to every partner model. Its page size is not a
+ * reliable constant: the API may cap `per_page` below 100 or ignore it, so
+ * stop on empty pages / unchanged content rather than on `length < 100`.
+ */
 async function fetchFormat(account, format) {
+	const seen = new Set();
 	const models = [];
-	for (let page = 1; page <= 10; page += 1) {
-		const pageModels = await fetchModelsPage(account, page, format);
-		models.push(...pageModels);
-		if (pageModels.length < 100) break;
+	let firstPageSize = 0;
+	const MAX_PAGES = 40;
+
+	for (let page = 1; page <= MAX_PAGES; page += 1) {
+		const { models: pageModels, info } = await fetchModelsPage(account, page, format);
+		if (page === 1) firstPageSize = pageModels.length;
+		if (pageModels.length === 0) break;
+
+		let added = 0;
+		for (const raw of pageModels) {
+			const id = raw?.id != null ? String(raw.id) : null;
+			if (id) {
+				if (seen.has(id)) continue;
+				seen.add(id);
+			}
+			models.push(raw);
+			added += 1;
+		}
+
+		const totalPages = Number(info?.total_pages ?? info?.totalPages ?? 0);
+		const totalCount = Number(info?.total_count ?? info?.totalCount ?? 0);
+		if (totalPages && page >= totalPages) break;
+		if (totalCount && models.length >= totalCount) break;
+		// Repeated page (API ignored the page parameter) — avoid looping.
+		if (added === 0) break;
+		// No pagination metadata: stop once the final short page arrives.
+		if (!totalPages && !totalCount && firstPageSize && pageModels.length < firstPageSize) break;
 	}
 	return models;
 }
@@ -255,13 +286,21 @@ async function buildCatalog(env) {
 
 	const rankedAll = rankModels([...byId.values()], settings.benchmarks || {});
 	const twoYearsAgo = Date.now() - (2 * 365.25 * 24 * 60 * 60 * 1000);
+	let hiddenLowPerformance = 0;
+	let hiddenOld = 0;
 	const ranked = rankedAll.filter((model) => {
 		// Drop low-performance models (tier D) from the public catalog.
-		if (model?.performance?.tier === 'D') return false;
+		if (model?.performance?.tier === 'D') {
+			hiddenLowPerformance += 1;
+			return false;
+		}
 		// Keep only models released/updated within the last two years when a
 		// creation date is available; undated models stay eligible.
 		const created = model?.created_at ? Date.parse(model.created_at) : null;
-		if (Number.isFinite(created) && created < twoYearsAgo) return false;
+		if (Number.isFinite(created) && created < twoYearsAgo) {
+			hiddenOld += 1;
+			return false;
+		}
 		return true;
 	});
 	const now = Date.now();
@@ -278,6 +317,10 @@ async function buildCatalog(env) {
 			pricing_error: pricing?.error || null,
 			free_daily_neurons: freeQuota,
 			total_models: ranked.length,
+			available_models: rankedAll.length,
+			available_free_models: rankedAll.filter((model) => model.free).length,
+			hidden_low_performance: hiddenLowPerformance,
+			hidden_old: hiddenOld,
 			free_models: ranked.filter((model) => model.free).length,
 			paid_models: ranked.filter((model) => model.requires_paid).length,
 			deprecated_models: ranked.filter((model) => model.deprecated).length,

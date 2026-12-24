@@ -204,7 +204,7 @@ export async function handleAdminApi(request, env, ctx) {
 	}
 
 	if (path === '/api/admin/catalog/refresh' && method === 'POST') {
-		const data = await catalogResponse(env, ctx, { includePaid: true, sort: 'performance' });
+		const data = await catalogResponse(env, ctx, { includePaid: true, sort: 'performance', force: true });
 		return json(data);
 	}
 

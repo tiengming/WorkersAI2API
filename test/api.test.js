@@ -299,6 +299,36 @@ describe('dynamic catalog formats', () => {
 		expect(model.free).toBe(true);
 	});
 
+	it('paginates when the API caps the page size below per_page', async () => {
+		mockFetch(async (input) => {
+			const target = String(input);
+			if (target.includes('/ai/models/search')) {
+				if (target.includes('format=openrouter')) return upstreamJson({ success: true, result: [] });
+				const page = Number(new URL(target).searchParams.get('page') || '1');
+				const all = [
+					{ id: '@cf/test/page-a', name: 'Page A', task: { name: 'Text Generation' } },
+					{ id: '@cf/test/page-b', name: 'Page B', task: { name: 'Text Generation' } },
+					{ id: '@cf/test/page-c', name: 'Page C', task: { name: 'Text Generation' } },
+				];
+				const size = 2;
+				const slice = all.slice((page - 1) * size, page * size);
+				return upstreamJson({
+					success: true,
+					result: slice,
+					result_info: { page, per_page: size, count: slice.length, total_count: all.length, total_pages: Math.ceil(all.length / size) },
+				});
+			}
+			return new Response('# Pricing\n\n10,000 Neurons per day\n', { status: 200 });
+		});
+
+		const catalog = await getCatalog(env, null, { force: true });
+		const ids = catalog.models.map((model) => model.id);
+		expect(ids).toContain('@cf/test/page-a');
+		expect(ids).toContain('@cf/test/page-b');
+		expect(ids).toContain('@cf/test/page-c');
+		expect(catalog.meta.formats.native).toBe(3);
+	});
+
 	it('infers a task when only the OpenRouter format is available', async () => {
 		mockFetch(async (input) => {
 			const target = String(input);

@@ -6,6 +6,8 @@ const TASK_ALIASES = {
 	'text-generation': 'text-generation',
 	'text embeddings': 'text-embeddings',
 	'text-embeddings': 'text-embeddings',
+	'multimodal embeddings': 'multimodal-embeddings',
+	'multimodal-embeddings': 'multimodal-embeddings',
 	embeddings: 'text-embeddings',
 	embedding: 'text-embeddings',
 	'text-to-image': 'text-to-image',
@@ -100,6 +102,7 @@ export function explicitModalities(raw) {
 export function inferTask(raw, props = {}, modalities = null) {
 	const id = String(raw?.id || '').toLowerCase();
 	const name = String(raw?.name || '').toLowerCase();
+	const description = String(raw?.description || '').toLowerCase();
 	const text = `${id} ${name}`;
 	const mods = modalities || explicitModalities(raw);
 	const input = mods.input || [];
@@ -112,6 +115,7 @@ export function inferTask(raw, props = {}, modalities = null) {
 
 	if (/embedding|embed-|bge-|plamo-embedding|embeddinggemma/.test(text)
 		|| output.includes('embedding') || output.includes('embeddings')) {
+		if (/multimodal/.test(text) || /multimodal/.test(description)) return 'multimodal-embeddings';
 		return 'text-embeddings';
 	}
 
@@ -151,7 +155,8 @@ export function inferTask(raw, props = {}, modalities = null) {
 export function endpointForTask(task) {
 	switch (task) {
 		case 'text-generation': return '/v1/chat/completions';
-		case 'text-embeddings': return '/v1/embeddings';
+		case 'text-embeddings':
+		case 'multimodal-embeddings': return '/v1/embeddings';
 		case 'text-to-image': return '/v1/images/generations';
 		case 'automatic-speech-recognition': return '/v1/audio/transcriptions';
 		case 'text-to-speech': return '/v1/audio/speech';
@@ -241,7 +246,7 @@ function inferCapabilities(raw, props, modalities, task, description) {
 		audio_output: output.includes('audio'),
 		voice: input.includes('audio') || output.includes('audio'),
 		decision: task === 'text-classification' || task === 'image-classification',
-		embedding: task === 'text-embeddings',
+		embedding: task === 'text-embeddings' || task === 'multimodal-embeddings',
 		image_generation: task === 'text-to-image',
 		transcription: task === 'automatic-speech-recognition',
 		speech_synthesis: task === 'text-to-speech',

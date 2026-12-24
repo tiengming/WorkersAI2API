@@ -24,7 +24,7 @@
 
 ## 免费模型覆盖范围
 
-当前内置快照包含 **73 个 Workers AI 模型**：**65 个免费**、**8 个需要 Workers Paid 或 AI Gateway 预付额度**。免费部分既包括 Cloudflare 托管模型（Llama、Mistral、Qwen、Gemma、Flux、Whisper 等），也包括第三方合作模型（DeepSeek、Moonshot、Zhipu、Deepgram、Black Forest Labs、Leonardo、RunwayML、Stability、IBM、NVIDIA、BAAI 等）。
+当前内置快照包含 **55 个 Workers AI 模型**（来自官方文档索引）：**51 个免费**、**4 个需要 Workers Paid 或 AI Gateway 预付额度**。免费部分既包括 Cloudflare 托管模型（Llama、Mistral、Qwen、Gemma、Flux、Whisper 等），也包括第三方合作模型（DeepSeek、Moonshot、Zhipu、Deepgram、Black Forest Labs、Leonardo、RunwayML、Stability、IBM、NVIDIA、BAAI 等）。
 
 运行时优先使用 Cloudflare 模型搜索 API 的完整列表（同时抓取原生格式与 `format=openrouter`），内置快照只作为断网、无账号或 API 失败时的回退。因此部署后看到的目录以你的账号实际可用的模型为准；Cloudflare 新增模型会自动出现，无需改代码。
 
@@ -164,11 +164,13 @@ curl https://<worker>.workers.dev/v1/messages \
 
 目录按以下顺序构建：
 
-1. `GET /accounts/{id}/ai/models/search?format=openrouter`（实时模型 + 实时价格）；
+1. `GET /accounts/{id}/ai/models/search`（原生 task 元数据）与 `?format=openrouter`（价格、上下文、模态）；两者都会自动翻页直到取完（不假设每页 100 条，API 可能限制页大小），因此账号可见的全部模型（CF 控制台显示的全部模型）都会进入目录；
 2. 官方定价文档 `developers.cloudflare.com/workers-ai/platform/pricing/index.md`（价格与“仅付费”列表）；
 3. 仓库内的 `src/data/catalog-snapshot.js`（离线兜底与字段补全）。
 
-可用 `npm run sync:catalog` 从官方文档重新生成快照（不需要 Cloudflare 凭据）。
+可用 `npm run sync:catalog` 从官方文档重新生成快照（不需要 Cloudflare 凭据）。实时目录缓存 7 天，管理面板的 **Refresh catalog** 会强制重新拉取；本次升级把缓存 key 升到 `catalog:cache:v4`，部署后自动失效旧缓存。
+
+目录会隐藏 `performance.tier === 'D'` 的低性能模型和发布时间超过两年的旧模型，并在首页/后台显示被隐藏的数量；其余模型按性能排序。
 
 性能评分是**公开的启发式估计**，由参数量、能力（reasoning / tools / vision / structured output）、上下文长度、发布时间和价格档位加权得到，分为 S/A/B/C/D 五档。它不是第三方 benchmark。你可以在管理面板的 **Performance overrides** 中用自己的评测分数覆盖（模型 ID → 0–100），覆盖值会占 45% 权重。
 
@@ -216,7 +218,7 @@ curl https://<worker>.workers.dev/v1/messages \
 ```bash
 npm install
 npm run dev        # 本地 wrangler dev
-npm test           # 65 个单元 + 集成测试（Workers 运行时）
+npm test           # 74 个单元 + 集成测试（Workers 运行时）
 npm run check      # 测试 + 构建
 npm run build      # 生成单文件 _worker.js（Pages 用）
 ```

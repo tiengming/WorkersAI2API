@@ -69,8 +69,9 @@ export async function catalogResponse(env, ctx, {
 	search = null,
 	sort = 'performance',
 	limit = null,
+	force = false,
 } = {}) {
-	const catalog = await loadCatalog(env, ctx);
+	const catalog = await loadCatalog(env, ctx, { force });
 	let models = catalog.models.filter((model) => model.free || includePaid);
 	if (task) models = models.filter((model) => model.task === task);
 	if (search) {

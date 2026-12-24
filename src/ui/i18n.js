@@ -67,6 +67,7 @@ export const DICT = {
 	'landing.table.daily': { zh: '免费日输出', en: 'Free daily output' },
 	'landing.table.tier': { zh: '等级', en: 'Tier' },
 	'landing.table.neurons': { zh: '输出 Neurons / M', en: 'Neurons/M output' },
+	'landing.hidden': { zh: '已隐藏 {low} 个低性能模型、{old} 个超过两年的旧模型', en: 'hidden {low} low-performance, {old} older than 2 years' },
 	'landing.noMatch': { zh: '没有符合筛选条件的模型。', en: 'No models match this filter.' },
 	'landing.count': { zh: '显示 {shown} / {total} 个免费模型', en: '{shown} of {total} free models' },
 	'landing.footnote': { zh: '性能等级为透明启发式估算（参数量、能力、上下文、发布时间、价格），可在管理后台用自测基准覆盖。价格来自 Cloudflare 实时定价页；免费额度为每账号每天 10,000 Neurons。', en: 'Ranking is a transparent estimate from parameters, capabilities, context, recency and price; override it with your own benchmarks in admin. Prices come from Cloudflare\'s live pricing page; the free allowance is 10,000 neurons per account per UTC day.' },
@@ -85,6 +86,7 @@ export const DICT = {
 
 	'task.text-generation': { zh: '文本生成', en: 'Text' },
 	'task.text-embeddings': { zh: '向量', en: 'Embeddings' },
+	'task.multimodal-embeddings': { zh: '多模态向量', en: 'Multimodal embeddings' },
 	'task.text-to-image': { zh: '图像生成', en: 'Image' },
 	'task.automatic-speech-recognition': { zh: '语音转文本', en: 'Speech → text' },
 	'task.text-to-speech': { zh: '文本转语音', en: 'Text → speech' },
