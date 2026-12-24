@@ -93,14 +93,28 @@ async function previewForm(request) {
 }
 
 function openAIDefault(requested, catalog) {
+	const free = (task) => catalog.models.filter((model) => model.free && model.task === task);
 	if (requested === 'whisper-1') {
-		return catalog.models.find((model) => model.free && model.task === 'automatic-speech-recognition' && model.id.endsWith('/whisper'));
+		const asr = free('automatic-speech-recognition').filter((model) => !model.capabilities?.realtime);
+		return asr.find((model) => model.id.endsWith('/whisper'))
+			|| asr.find((model) => model.id.includes('whisper'))
+			|| asr[0]
+			|| null;
 	}
 	if (requested === 'tts-1' || requested === 'tts-1-hd') {
-		return catalog.models.find((model) => model.free && model.task === 'text-to-speech' && model.id.includes('melotts'));
+		const tts = free('text-to-speech');
+		return tts.find((model) => model.id.includes('melotts'))
+			|| tts.find((model) => model.id.includes('aura-2-en'))
+			|| tts.find((model) => model.id.includes('aura'))
+			|| tts[0]
+			|| null;
 	}
 	if (requested === 'dall-e-3' || requested === 'dall-e-2') {
-		return catalog.models.find((model) => model.free && model.task === 'text-to-image' && model.id.endsWith('/flux-1-schnell'));
+		const images = free('text-to-image');
+		return images.find((model) => model.id.endsWith('/flux-1-schnell'))
+			|| images.find((model) => model.id.includes('flux'))
+			|| images[0]
+			|| null;
 	}
 	return null;
 }

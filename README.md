@@ -237,7 +237,7 @@ curl https://<worker>.workers.dev/v1/messages \
 ```bash
 npm install
 npm run dev        # 本地 wrangler dev
-npm test           # 90 个单元 + 集成测试（Workers 运行时）
+npm test           # 94 个单元 + 集成测试（Workers 运行时）
 npm run check      # 测试 + 构建
 npm run build      # 生成单文件 _worker.js（Pages 用）
 ```

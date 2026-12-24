@@ -8,11 +8,12 @@ function wrapTables(html) {
 }
 
 function docsNav(lang) {
-	return `${nav(lang)}<div class="wrap" style="padding-top:14px">
-<a class="tiny" href="/?lang=${lang}">← ${t(lang, 'docs.nav.home')}</a>
-<span class="tiny">/</span> <a class="tiny" href="/docs/api?lang=${lang}">${t(lang, 'docs.nav.api')}</a>
-<span class="tiny">/</span> <a class="tiny" href="/docs/free-tier?lang=${lang}">${t(lang, 'docs.nav.freeTier')}</a>
-<span class="tiny">/</span> <a class="tiny" href="/docs/workers-ai-vs-ai-gateway?lang=${lang}">${t(lang, 'docs.nav.vs')}</a>
+	return `${nav(lang)}<div class="wrap flex flex-wrap items-center gap-1.5 pt-6 text-xs">
+<a class="btn btn-ghost btn-xs gap-1.5 rounded-full text-base-content/65" href="/?lang=${lang}">← ${t(lang, 'docs.nav.home')}</a>
+<span class="text-base-content/25">/</span>
+<a class="btn btn-ghost btn-xs rounded-full text-base-content/65 hover:bg-primary/10 hover:text-primary" href="/docs/api?lang=${lang}">${t(lang, 'docs.nav.api')}</a>
+<a class="btn btn-ghost btn-xs rounded-full text-base-content/65 hover:bg-primary/10 hover:text-primary" href="/docs/free-tier?lang=${lang}">${t(lang, 'docs.nav.freeTier')}</a>
+<a class="btn btn-ghost btn-xs rounded-full text-base-content/65 hover:bg-primary/10 hover:text-primary" href="/docs/workers-ai-vs-ai-gateway?lang=${lang}">${t(lang, 'docs.nav.vs')}</a>
 </div>`;
 }
 
@@ -256,8 +257,9 @@ const FREE_EN = `<article class="docs wrap">
 
 <h2>How a request is accounted</h2>
 <ol>
-<li><strong>Estimate.</strong> The proxy estimates prompt tokens (over-estimating at ~3.6 chars/token plus 850 tokens per image) and output tokens (<code>max_tokens</code>, or the configured default). It multiplies by the model's live neuron rates.</li>
+<li><strong>Estimate.</strong> The proxy estimates prompt tokens (~4 chars/token plus 768 tokens per image) and output tokens (<code>max_tokens</code>; when omitted, no cap is forced and the model decides). It multiplies by the model's live neuron rates.</li>
 <li><strong>Reserve.</strong> A Durable Object atomically checks <code>used + reserved + estimate ≤ limit</code>. If it passes, the amount is reserved before any upstream call.</li>
+<li><strong>Advisory mode (default) vs strict.</strong> By default the guard is advisory: Cloudflare remains the final authority and requests are not pre-blocked locally. Switch <code>quotaEnforcement</code> to <code>strict</code> to reserve atomically before calling upstream.</li>
 <li><strong>Call with failover.</strong> If an account has no quota or returns 3036, the next account is tried. Other 429/5xx errors also fail over; client errors (400/404/413) do not.</li>
 <li><strong>Settle.</strong> After the body is consumed, actual <code>usage</code> tokens are converted to neurons and the reservation is released. Streaming responses settle when the stream flushes.</li>
 <li><strong>Reconcile.</strong> The usage tab queries Cloudflare GraphQL analytics (<code>aiInferenceAdaptiveGroups</code>) and takes the higher of local and cloud usage. This catches usage from the dashboard/playground or other apps.</li>
@@ -292,8 +294,9 @@ const FREE_ZH = `<article class="docs wrap">
 
 <h2>一次请求如何记账</h2>
 <ol>
-<li><strong>估算。</strong>代理会估算提示 tokens（按约 3.6 字符/token，每张图片额外 850 tokens 进行高估）和输出 tokens（<code>max_tokens</code> 或配置的默认值），再乘以模型的实时 Neuron 费率。</li>
+<li><strong>估算。</strong>代理会估算提示 tokens（按约 4 字符/token，每张图片额外 768 tokens）和输出 tokens（<code>max_tokens</code>；客户端未传时不会强制上限，由模型决定），再乘以模型的实时 Neuron 费率。</li>
 <li><strong>预留。</strong>Durable Object 原子检查 <code>已用 + 预留 + 估算 ≤ 上限</code>。通过后才在调用上游之前预留额度。</li>
+<li><strong>建议模式（默认）与严格模式。</strong>默认采用建议模式：由 Cloudflare 作为最终裁决，本地不预先拦截；在设置中把 <code>quotaEnforcement</code> 设为 <code>strict</code> 后会在调用上游前原子预留。</li>
 <li><strong>带故障转移调用。</strong>某个账号没有额度或返回 3036 时，自动尝试下一个账号。其他 429/5xx 也会转移；客户端错误（400/404/413）不会。</li>
 <li><strong>结算。</strong>响应体消费完成后，用实际 <code>usage</code> tokens 换算 Neurons 并释放预留。流式响应在流结束时结算。</li>
 <li><strong>核对。</strong>用量页会查询 Cloudflare GraphQL 分析（<code>aiInferenceAdaptiveGroups</code>），取本地与云端用量的较大值。这样能覆盖 Dashboard / Playground 或其他应用的消耗。</li>
@@ -308,7 +311,7 @@ const FREE_ZH = `<article class="docs wrap">
 <p>Cloudflare 将部分模型标记为需要 Workers Paid 计划或 AI Gateway 预付额度。它们<strong>不会</strong>进入免费目录，代理会以 <code>403 model_requires_paid_plan</code> 拒绝。名单从实时定价页解析，而非硬编码；截至 2026 年 10 月包括 Kimi K2.6/K2.7、GLM-5.2/5.3/5.3-Flash，以及 DeepSeek V4 Flash/Pro 系列。</p>
 
 <h2>目录覆盖范围</h2>
-<p>目录会合并原生 <code>/ai/models/search</code> 响应（权威任务名称）与 OpenRouter 形状的响应（价格、上下文、模态），再补充公开文档快照。它包含 Cloudflare 托管模型与合作伙伴模型：Meta、Mistral、Qwen、Google、OpenAI、DeepSeek、Moonshot、Zhipu、Deepgram、Black Forest Labs、Leonardo、RunwayML、Stability、IBM、NVIDIA、BAAI 等。通过 AI Gateway 访问的外部提供商（OpenAI、Anthropic、Google API）<strong>不是</strong> Workers AI 模型，也不属于免费 Neuron 池。</p>
+<p>目录会合并原生 <code>/ai/models/search</code> 响应（权威任务名称）与 OpenRouter 形状的响应（价格、上下文、模态），再补充公开文档快照。它包含 Cloudflare 托管模型与合作伙伴模型：Meta、Mistral、Qwen、Google、OpenAI、DeepSeek、Moonshot、Zhipu、Deepgram、Black Forest Labs、Leonardo、RunwayML、Stability、IBM、NVIDIA、BAAI 等。实时搜索接口缺失的模型会由官方文档快照补全；目录默认完整显示（低性能 / 旧模型过滤为可选项，在设置中开启）。通过 AI Gateway 访问的外部提供商（OpenAI、Anthropic、Google API）<strong>不是</strong> Workers AI 模型，也不属于免费 Neuron 池。</p>
 
 <h2>调优</h2>
 <ul>
@@ -342,6 +345,7 @@ export function handleDocsPage(slug, request) {
 	if (!doc) return null;
 	const lang = request ? resolveLang(request) : 'zh';
 	const content = doc[lang] || doc.en;
-	const body = `${docsNav(lang)}<main>${wrapTables(content.html)}</main><footer><div class="wrap">${t(lang, 'docs.footer')}</div></footer>`;
+	const html = wrapTables(content.html).replace('<article class="docs wrap">', '<article class="docs wrap fade-up">');
+	const body = `${docsNav(lang)}<main>${html}</main><footer class="mt-8 border-t border-base-300/70 bg-base-100/60 py-6"><div class="wrap text-center">${t(lang, 'docs.footer')}</div></footer>`;
 	return shell({ title: content.title, body, lang });
 }

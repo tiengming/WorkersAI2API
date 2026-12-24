@@ -593,6 +593,23 @@ describe('admin API', () => {
 		expect(data.settings.allowPublic).toBe(true);
 	});
 
+	it('reports the total model count when testing an account token', async () => {
+		mockFetch(async () => upstreamJson({
+			success: true,
+			result: [{ id: '@cf/test/chat' }],
+			result_info: { total_count: 51 },
+		}));
+		const response = await SELF.fetch(url('/api/admin/accounts/test'), {
+			method: 'POST',
+			headers: { ...authHeaders(), Cookie: await adminCookie() },
+			body: JSON.stringify({ accountId: ACCOUNT.accountId, apiToken: ACCOUNT.apiToken }),
+		});
+		expect(response.status).toBe(200);
+		const data = await response.json();
+		expect(data.ok).toBe(true);
+		expect(data.models).toBe(51);
+	});
+
 	it('creates an API key once and stores only its hash', async () => {
 		const response = await SELF.fetch(url('/api/admin/keys'), {
 			method: 'POST',

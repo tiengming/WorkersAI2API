@@ -350,7 +350,7 @@ export function normalizeModel(raw, { paidOnly = new Set(), pricing = null, free
 	return {
 		id,
 		name: String(raw.name || short.replace(/-/g, ' ')),
-		author: String(raw.author?.name || raw.author || raw.source_name || id.split('/')[0].replace('@cf', '')),
+		author: String(raw.author?.name || raw.author || raw.source_name || id.split('/')[0].replace('@cf', '') || 'Cloudflare'),
 		task,
 		description,
 		context_window: contextWindow,

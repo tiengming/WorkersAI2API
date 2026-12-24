@@ -441,3 +441,33 @@ describe('rerank and generic /v1/run endpoints', () => {
 		expect(new Uint8Array(init.body)).toEqual(new Uint8Array([1, 2, 3]));
 	});
 });
+
+describe('OpenAI default model aliases', () => {
+	it('maps tts-1 to an available free TTS model', async () => {
+		const fetchMock = mockFetch(async () => new Response(new Uint8Array([1]), { headers: { 'Content-Type': 'audio/mpeg' } }));
+		const response = await post('/v1/audio/speech', { model: 'tts-1', input: 'hi' });
+		expect(response.status).toBe(200);
+		expect(String(fetchMock.mock.calls[0][0])).toContain('/ai/run/@cf/deepgram/aura-2-en');
+	});
+
+	it('maps whisper-1 to a non-realtime whisper model', async () => {
+		const fetchMock = mockFetch(async () => upstreamJson({ success: true, result: { text: 'hi' } }));
+		const form = new FormData();
+		form.append('file', new Blob([new TextEncoder().encode('abc')], { type: 'audio/mpeg' }), 'a.mp3');
+		form.append('model', 'whisper-1');
+		const response = await SELF.fetch(url('/v1/audio/transcriptions'), {
+			method: 'POST',
+			headers: { Authorization: `Bearer ${API_KEY}` },
+			body: form,
+		});
+		expect(response.status).toBe(200);
+		expect(String(fetchMock.mock.calls[0][0])).toContain('/ai/run/@cf/openai/whisper-large-v3-turbo');
+	});
+
+	it('maps dall-e-3 to flux-1-schnell', async () => {
+		const fetchMock = mockFetch(async () => upstreamJson({ success: true, result: { image: 'aW1n' } }));
+		const response = await post('/v1/images/generations', { model: 'dall-e-3', prompt: 'a cat' });
+		expect(response.status).toBe(200);
+		expect(String(fetchMock.mock.calls[0][0])).toContain('/ai/run/@cf/black-forest-labs/flux-1-schnell');
+	});
+});

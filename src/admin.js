@@ -270,7 +270,8 @@ export async function handleAdminApi(request, env, ctx) {
 		const accountId = String(body.accountId || '').trim();
 		const token = String(body.apiToken || '').trim();
 		if (!accountId || !token) throw new RequestError('accountId and apiToken are required.', { status: 400 });
-		const response = await fetch(`https://api.cloudflare.com/client/v4/accounts/${accountId}/ai/models/search?per_page=1`, {
+		if (!/^[a-f0-9]{32}$/i.test(accountId)) throw new RequestError('accountId must be the 32-character Cloudflare account ID.', { status: 400 });
+		const response = await fetch(`https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(accountId)}/ai/models/search?per_page=1`, {
 			headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
 		});
 		const data = await response.json().catch(() => ({}));
@@ -281,7 +282,9 @@ export async function handleAdminApi(request, env, ctx) {
 				error: data.errors?.[0]?.message || response.statusText,
 			}, { status: 200 });
 		}
-		return json({ ok: true, models: Array.isArray(data.result) ? data.result.length : 0 });
+		const total = Number(data.result_info?.total_count ?? data.result_info?.totalCount ?? 0)
+			|| (Array.isArray(data.result) ? data.result.length : 0);
+		return json({ ok: true, models: total });
 	}
 
 	if (path === '/api/admin/keys' && method === 'GET') {

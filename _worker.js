@@ -804,7 +804,7 @@ function normalizeModel(raw, { paidOnly = /* @__PURE__ */ new Set(), pricing = n
   return {
     id,
     name: String(raw.name || short.replace(/-/g, " ")),
-    author: String(raw.author?.name || raw.author || raw.source_name || id.split("/")[0].replace("@cf", "")),
+    author: String(raw.author?.name || raw.author || raw.source_name || id.split("/")[0].replace("@cf", "") || "Cloudflare"),
     task,
     description,
     context_window: contextWindow,
@@ -8385,7 +8385,8 @@ async function handleAdminApi(request, env, ctx) {
     const accountId = String(body.accountId || "").trim();
     const token = String(body.apiToken || "").trim();
     if (!accountId || !token) throw new RequestError("accountId and apiToken are required.", { status: 400 });
-    const response = await fetch(`https://api.cloudflare.com/client/v4/accounts/${accountId}/ai/models/search?per_page=1`, {
+    if (!/^[a-f0-9]{32}$/i.test(accountId)) throw new RequestError("accountId must be the 32-character Cloudflare account ID.", { status: 400 });
+    const response = await fetch(`https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(accountId)}/ai/models/search?per_page=1`, {
       headers: { Authorization: `Bearer ${token}`, Accept: "application/json" }
     });
     const data = await response.json().catch(() => ({}));
@@ -8396,7 +8397,8 @@ async function handleAdminApi(request, env, ctx) {
         error: data.errors?.[0]?.message || response.statusText
       }, { status: 200 });
     }
-    return json({ ok: true, models: Array.isArray(data.result) ? data.result.length : 0 });
+    const total = Number(data.result_info?.total_count ?? data.result_info?.totalCount ?? 0) || (Array.isArray(data.result) ? data.result.length : 0);
+    return json({ ok: true, models: total });
   }
   if (path === "/api/admin/keys" && method === "GET") {
     return json({ keys: (await getConfig(env)).apiKeys.map(publicKey) });
@@ -9759,6 +9761,12 @@ var DICT = {
   "landing.table.tier": { zh: "\u7B49\u7EA7", en: "Tier" },
   "landing.table.neurons": { zh: "\u8F93\u51FA Neurons / M", en: "Neurons/M output" },
   "landing.hidden": { zh: "\u5DF2\u9690\u85CF {low} \u4E2A\u4F4E\u6027\u80FD\u6A21\u578B\u3001{old} \u4E2A\u8D85\u8FC7\u4E24\u5E74\u7684\u65E7\u6A21\u578B", en: "hidden {low} low-performance, {old} older than 2 years" },
+  "landing.clearFilters": { zh: "\u6E05\u9664\u7B5B\u9009", en: "Clear filters" },
+  "landing.emptyTitle": { zh: "\u6CA1\u6709\u5339\u914D\u7684\u6A21\u578B", en: "No matching models" },
+  "landing.emptyHint": { zh: "\u8BD5\u8BD5\u8C03\u6574\u5173\u952E\u8BCD\u6216\u6E05\u9664\u80FD\u529B\u7B5B\u9009\u3002", en: "Try a different keyword or clear the capability filters." },
+  "footer.tagline": { zh: "\u628A\u514D\u8D39 Workers AI \u6A21\u578B\u53D8\u6210 OpenAI / Anthropic \u517C\u5BB9 API\uFF0C\u81EA\u5E26\u989D\u5EA6\u5B88\u536B\u4E0E\u52A8\u6001\u76EE\u5F55\u3002", en: "Free Workers AI models behind an OpenAI / Anthropic compatible API, with a quota guard and live catalog." },
+  "footer.resources": { zh: "\u6587\u6863", en: "Docs" },
+  "footer.gateway": { zh: "\u7F51\u5173", en: "Gateway" },
   "landing.noMatch": { zh: "\u6CA1\u6709\u7B26\u5408\u7B5B\u9009\u6761\u4EF6\u7684\u6A21\u578B\u3002", en: "No models match this filter." },
   "landing.count": { zh: "\u663E\u793A {shown} / {total} \u4E2A\u514D\u8D39\u6A21\u578B", en: "{shown} of {total} free models" },
   "landing.footnote": { zh: "\u6027\u80FD\u7B49\u7EA7\u4E3A\u900F\u660E\u542F\u53D1\u5F0F\u4F30\u7B97\uFF08\u53C2\u6570\u91CF\u3001\u80FD\u529B\u3001\u4E0A\u4E0B\u6587\u3001\u53D1\u5E03\u65F6\u95F4\u3001\u4EF7\u683C\uFF09\uFF0C\u53EF\u5728\u7BA1\u7406\u540E\u53F0\u7528\u81EA\u6D4B\u57FA\u51C6\u8986\u76D6\u3002\u4EF7\u683C\u6765\u81EA Cloudflare \u5B9E\u65F6\u5B9A\u4EF7\u9875\uFF1B\u514D\u8D39\u989D\u5EA6\u4E3A\u6BCF\u8D26\u53F7\u6BCF\u5929 10,000 Neurons\u3002", en: "Ranking is a transparent estimate from parameters, capabilities, context, recency and price; override it with your own benchmarks in admin. Prices come from Cloudflare's live pricing page; the free allowance is 10,000 neurons per account per UTC day." },
@@ -10053,6 +10061,27 @@ tr.model-row:focus-visible{outline:2px solid oklch(var(--p));outline-offset:-2px
 .docs tr:last-child td{border-bottom:0}
 .docs .callout{border-left:3px solid oklch(var(--p));background:oklch(var(--b2));padding:.85rem 1rem;border-radius:0 .6rem .6rem 0;margin:1.1rem 0}
 .docs ul,.docs ol{padding-left:1.25rem}
+::selection{background:oklch(var(--p)/.25)}
+*{scrollbar-width:thin;scrollbar-color:oklch(var(--bc)/.22) transparent}
+::-webkit-scrollbar{width:8px;height:8px}
+::-webkit-scrollbar-thumb{background:oklch(var(--bc)/.2);border-radius:999px}
+::-webkit-scrollbar-thumb:hover{background:oklch(var(--p)/.45)}
+:focus-visible{outline:2px solid oklch(var(--p)/.55);outline-offset:2px}
+@keyframes drift{0%,100%{transform:translate3d(0,0,0) scale(1)}50%{transform:translate3d(26px,-20px,0) scale(1.07)}}
+.orb{position:absolute;border-radius:9999px;filter:blur(64px);pointer-events:none;will-change:transform}
+.orb-a{animation:drift 18s ease-in-out infinite}
+.orb-b{animation:drift 22s ease-in-out infinite reverse}
+.text-gradient{background-image:linear-gradient(135deg,oklch(var(--bc)) 32%,oklch(var(--p)) 105%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.table-shell{overflow:auto;max-height:min(70vh,760px)}
+.table-shell thead th{position:sticky;top:0;z-index:2;background:oklch(var(--b2));box-shadow:inset 0 -1px 0 oklch(var(--b3))}
+.model-avatar{display:grid;place-items:center;width:2rem;height:2rem;flex:none;border-radius:.6rem;font:700 11px/1 ui-monospace,SFMono-Regular,Menlo,monospace;background:linear-gradient(135deg,oklch(var(--p)/.18),oklch(var(--s)/.16));color:oklch(var(--p));border:1px solid oklch(var(--p)/.2)}
+.card-sheen{position:relative;overflow:hidden}
+.card-sheen::before{content:"";position:absolute;inset:0;background:linear-gradient(140deg,oklch(var(--p)/.09),transparent 45%);pointer-events:none}
+.nav-item{transition:background .18s ease,color .18s ease,box-shadow .18s ease}
+.nav-item:hover{background:oklch(var(--p)/.08);color:oklch(var(--bc))}
+.nav-item.active{background:linear-gradient(90deg,oklch(var(--p)/.16),oklch(var(--p)/.02));color:oklch(var(--p));font-weight:600;box-shadow:inset 3px 0 0 oklch(var(--p))}
+.history-bar{transition:height .6s cubic-bezier(.22,1,.36,1),filter .2s ease}
+.history-bar:hover{filter:brightness(1.15)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.001ms!important;transition-duration:.001ms!important;scroll-behavior:auto!important}}
 `;
 var CLIENT_HELPERS = `
@@ -10167,8 +10196,9 @@ async function load(){
 }
 function renderChips(){
   const box=$('#cap-chips');if(!box)return;
-  box.innerHTML=CAP_KEYS.map(([key])=>{const active=state.caps.has(key);return '<button type="button" data-cap="'+key+'" class="btn btn-xs rounded-full '+(active?'btn-primary':'btn-outline border-base-300 bg-base-100')+'">'+esc(T(CAP_LABEL[key]))+'</button>'}).join('');
+  box.innerHTML=CAP_KEYS.map(([key])=>{const active=state.caps.has(key);return '<button type="button" data-cap="'+key+'" class="btn btn-xs rounded-full '+(active?'btn-primary shadow-sm shadow-primary/25':'btn-outline border-base-300 bg-base-100')+'">'+esc(T(CAP_LABEL[key]))+'</button>'}).join('')+(state.caps.size?'<button type="button" class="btn btn-ghost btn-xs rounded-full gap-1 text-base-content/60" onclick="clearFilters()">'+icon('close','h-3 w-3')+esc(T('landing.clearFilters'))+'</button>':'');
 }
+function clearFilters(){state.caps.clear();$('#search').value='';$('#task-filter').value='';renderChips();render()}
 function render(){
   const q=($('#search').value||'').toLowerCase();const task=$('#task-filter').value;
   let rows=state.models.filter(m=>(!task||m.task===task)&&(!q||(m.id+' '+m.name+' '+m.description).toLowerCase().includes(q))&&([...state.caps].every(c=>hasCap(m,c))));
@@ -10177,16 +10207,17 @@ function render(){
   rows=[...rows].sort(cmp[sort]||cmp.performance);
   $('#model-rows').innerHTML=rows.map((m,i)=>{
     const t=m.performance||{};const c=caps(m);const tier=tierOf(m);
+    const initial=esc(String(m.name||m.id||'?').trim().charAt(0).toUpperCase());
     return '<tr class="model-row fade-up" style="animation-delay:'+Math.min(i*18,280)+'ms" data-id="'+esc(m.id)+'" tabindex="0">'+
       '<td><span class="badge badge-ghost badge-sm font-mono">'+(t.rank||i+1)+'</span></td>'+
-      '<td><div class="font-semibold leading-tight">'+esc(m.name)+'</div><div class="font-mono text-[11px] text-base-content/50">'+esc(m.id)+'</div>'+(m.deprecated?'<span class="badge badge-warning badge-outline badge-sm mt-1">'+esc(T('common.deprecated'))+'</span>':'')+'</td>'+
+      '<td><div class="flex items-start gap-3"><span class="model-avatar">'+initial+'</span><div class="min-w-0"><div class="font-semibold leading-tight">'+esc(m.name)+'</div><div class="break-all font-mono text-[11px] text-base-content/50">'+esc(m.id)+'</div>'+(m.deprecated?'<span class="badge badge-warning badge-outline badge-sm mt-1">'+esc(T('common.deprecated'))+'</span>':'')+'</div></div></td>'+
       '<td><span class="badge badge-outline badge-sm whitespace-nowrap border-base-300">'+esc(taskLabel(m.task))+'</span></td>'+
       '<td class="whitespace-nowrap font-mono text-xs">'+(m.context_window?nf(m.context_window)+' tok':'\u2014')+'</td>'+
       '<td><div class="flex max-w-xs flex-wrap gap-1">'+(c.length?c.map(capBadge).join(''):'<span class="text-base-content/40">\u2014</span>')+'</div></td>'+
       '<td class="font-mono text-xs">'+esc(priceOf(m))+'</td>'+
       '<td class="whitespace-nowrap font-mono text-xs">'+(m.free_daily_output_tokens?nf(m.free_daily_output_tokens)+' tok/day':'\u2014')+'</td>'+
       '<td class="whitespace-nowrap">'+tierBadge(tier)+' <span class="font-mono text-[11px] text-base-content/50">'+(t.score??'\u2014')+'</span></td></tr>';
-  }).join('')||'<tr><td colspan="8" class="py-12 text-center text-sm text-base-content/50">'+esc(T('landing.noMatch'))+'</td></tr>';
+  }).join('')||'<tr><td colspan="8" class="py-14 text-center"><div class="mx-auto mb-3 grid h-12 w-12 place-items-center rounded-2xl bg-primary/10 text-primary">'+icon('search','h-5 w-5')+'</div><div class="text-sm font-semibold">'+esc(T('landing.emptyTitle'))+'</div><div class="mt-1 text-xs text-base-content/50">'+esc(T('landing.emptyHint'))+'</div><button type="button" class="btn btn-outline btn-xs mt-4" onclick="clearFilters()">'+esc(T('landing.clearFilters'))+'</button></td></tr>';
   const hid=state.meta;const hiddenNote=((hid.hidden_low_performance||0)+(hid.hidden_old||0))?' \xB7 '+T('landing.hidden',{low:hid.hidden_low_performance||0,old:hid.hidden_old||0}):'';
   $('#model-count').textContent=T('landing.count',{shown:rows.length,total:state.models.length})+hiddenNote;
 }
@@ -10234,14 +10265,15 @@ async function handleLandingPage(request) {
 <main>
 <section class="relative overflow-hidden border-b border-base-300/60">
 <div class="pointer-events-none absolute inset-0 -z-0">
-<div class="absolute -top-40 left-1/2 h-[520px] w-[860px] -translate-x-1/2 rounded-full bg-primary/20 blur-3xl"></div>
-<div class="absolute -bottom-48 right-[-12%] h-[420px] w-[520px] rounded-full bg-secondary/25 blur-3xl"></div>
+<div class="orb orb-a -top-40 left-1/2 h-[520px] w-[860px] -translate-x-1/2 bg-primary/20"></div>
+<div class="orb orb-b -bottom-48 right-[-12%] h-[420px] w-[520px] bg-secondary/25"></div>
+<div class="orb orb-a bottom-[-160px] left-[-8%] h-[320px] w-[320px] bg-primary/15" style="animation-delay:-8s"></div>
 <div class="hero-grid-bg absolute inset-0"></div>
 </div>
 <div class="wrap relative grid items-center gap-12 py-14 lg:grid-cols-[1.15fr_.85fr] lg:py-24">
 <div class="fade-up">
 <span class="badge badge-outline gap-2 border-primary/40 bg-primary/10 px-3 py-3 text-[11px] font-semibold uppercase tracking-wider text-primary">${icon("sparkles", "h-3.5 w-3.5")} ${t(lang, "landing.eyebrow")}</span>
-<h1 class="mt-5 text-4xl font-extrabold leading-[1.08] tracking-tight sm:text-5xl lg:text-[3.3rem]">${t(lang, "landing.h1")}</h1>
+<h1 class="text-gradient mt-5 text-4xl font-extrabold leading-[1.08] tracking-tight sm:text-5xl lg:text-[3.3rem]">${t(lang, "landing.h1")}</h1>
 <p class="mt-5 max-w-xl text-base text-base-content/70 sm:text-lg">${t(lang, "landing.lead")}</p>
 <div class="join mt-7 w-full max-w-xl shadow-lg shadow-primary/10">
 <input id="endpoint" readonly class="input input-bordered join-item w-full font-mono text-xs sm:text-sm" value="/v1" aria-label="Base URL"/>
@@ -10254,7 +10286,7 @@ async function handleLandingPage(request) {
 <p class="mt-4 text-xs font-medium text-base-content/55" id="coverage">\u2014</p>
 <div id="error" class="alert alert-slot mt-4 text-sm"></div>
 </div>
-<aside class="card fade-up border border-primary/20 bg-base-100/85 shadow-2xl shadow-primary/10 backdrop-blur-xl" style="animation-delay:120ms" aria-label="${t(lang, "landing.ledger.title")}">
+<aside class="card card-sheen fade-up border border-primary/20 bg-base-100/85 shadow-2xl shadow-primary/10 backdrop-blur-xl" style="animation-delay:120ms" aria-label="${t(lang, "landing.ledger.title")}">
 <div class="card-body gap-4 p-6 sm:p-7">
 <div class="flex items-center justify-between">
 <span class="flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-base-content/55">${icon("wallet", "h-4 w-4 text-primary")} ${t(lang, "landing.ledger.title")}</span>
@@ -10287,26 +10319,26 @@ async function handleLandingPage(request) {
 <p class="mt-1.5 text-sm text-base-content/60">${t(lang, "landing.features.sub")}</p>
 </div>
 <div class="grid gap-4 md:grid-cols-3">
-<div class="card card-lift border border-base-300/70 bg-base-100 shadow-sm">
-<div class="card-body gap-2 p-5">
-<div class="grid h-10 w-10 place-items-center rounded-xl bg-primary/10 text-primary">${icon("layers", "h-5 w-5")}</div>
-<h3 class="mt-1 text-base font-bold">${t(lang, "landing.cards.vs.title")}</h3>
-<p class="text-sm leading-relaxed text-base-content/65">${t(lang, "landing.cards.vs.body")}</p>
-<a class="link link-primary mt-1 text-sm font-semibold" href="/docs/workers-ai-vs-ai-gateway?lang=${lang}">${t(lang, "landing.cards.vs.link")}</a>
+<div class="card card-lift group border border-base-300/70 bg-base-100 shadow-sm">
+<div class="card-body gap-3 p-6">
+<div class="flex items-center justify-between"><div class="grid h-11 w-11 place-items-center rounded-xl bg-gradient-to-br from-primary/15 to-secondary/15 text-primary transition-transform duration-200 group-hover:scale-110">${icon("layers", "h-5 w-5")}</div><span class="font-mono text-[10px] font-bold text-base-content/25">01</span></div>
+<h3 class="text-base font-bold">${t(lang, "landing.cards.vs.title")}</h3>
+<p class="flex-1 text-sm leading-relaxed text-base-content/65">${t(lang, "landing.cards.vs.body")}</p>
+<a class="link link-primary mt-1 inline-flex items-center gap-1 text-sm font-semibold" href="/docs/workers-ai-vs-ai-gateway?lang=${lang}">${t(lang, "landing.cards.vs.link")}</a>
 </div></div>
-<div class="card card-lift border border-base-300/70 bg-base-100 shadow-sm">
-<div class="card-body gap-2 p-5">
-<div class="grid h-10 w-10 place-items-center rounded-xl bg-primary/10 text-primary">${icon("code", "h-5 w-5")}</div>
-<h3 class="mt-1 text-base font-bold">${t(lang, "landing.cards.api.title")}</h3>
-<p class="text-sm leading-relaxed text-base-content/65">${t(lang, "landing.cards.api.body")}</p>
-<a class="link link-primary mt-1 text-sm font-semibold" href="/docs/api?lang=${lang}">${t(lang, "landing.cards.api.link")}</a>
+<div class="card card-lift group border border-base-300/70 bg-base-100 shadow-sm">
+<div class="card-body gap-3 p-6">
+<div class="flex items-center justify-between"><div class="grid h-11 w-11 place-items-center rounded-xl bg-gradient-to-br from-primary/15 to-secondary/15 text-primary transition-transform duration-200 group-hover:scale-110">${icon("code", "h-5 w-5")}</div><span class="font-mono text-[10px] font-bold text-base-content/25">02</span></div>
+<h3 class="text-base font-bold">${t(lang, "landing.cards.api.title")}</h3>
+<p class="flex-1 text-sm leading-relaxed text-base-content/65">${t(lang, "landing.cards.api.body")}</p>
+<a class="link link-primary mt-1 inline-flex items-center gap-1 text-sm font-semibold" href="/docs/api?lang=${lang}">${t(lang, "landing.cards.api.link")}</a>
 </div></div>
-<div class="card card-lift border border-base-300/70 bg-base-100 shadow-sm">
-<div class="card-body gap-2 p-5">
-<div class="grid h-10 w-10 place-items-center rounded-xl bg-primary/10 text-primary">${icon("shield", "h-5 w-5")}</div>
-<h3 class="mt-1 text-base font-bold">${t(lang, "landing.cards.quota.title")}</h3>
-<p class="text-sm leading-relaxed text-base-content/65">${t(lang, "landing.cards.quota.body")}</p>
-<a class="link link-primary mt-1 text-sm font-semibold" href="/docs/free-tier?lang=${lang}">${t(lang, "landing.cards.quota.link")}</a>
+<div class="card card-lift group border border-base-300/70 bg-base-100 shadow-sm">
+<div class="card-body gap-3 p-6">
+<div class="flex items-center justify-between"><div class="grid h-11 w-11 place-items-center rounded-xl bg-gradient-to-br from-primary/15 to-secondary/15 text-primary transition-transform duration-200 group-hover:scale-110">${icon("shield", "h-5 w-5")}</div><span class="font-mono text-[10px] font-bold text-base-content/25">03</span></div>
+<h3 class="text-base font-bold">${t(lang, "landing.cards.quota.title")}</h3>
+<p class="flex-1 text-sm leading-relaxed text-base-content/65">${t(lang, "landing.cards.quota.body")}</p>
+<a class="link link-primary mt-1 inline-flex items-center gap-1 text-sm font-semibold" href="/docs/free-tier?lang=${lang}">${t(lang, "landing.cards.quota.link")}</a>
 </div></div>
 </div>
 </section>
@@ -10331,7 +10363,7 @@ async function handleLandingPage(request) {
 </div>
 <div id="cap-chips" class="mb-4 flex flex-wrap gap-2"></div>
 <div class="overflow-hidden rounded-2xl border border-base-300/70 bg-base-100 shadow-xl shadow-primary/5">
-<div class="overflow-x-auto">
+<div class="table-shell">
 <table class="table table-sm">
 <thead><tr class="border-base-300/70 bg-base-200/60 text-[11px] uppercase tracking-wider text-base-content/50">
 <th class="w-12">#</th><th>${t(lang, "landing.table.model")}</th><th>${t(lang, "landing.table.task")}</th><th>${t(lang, "landing.table.context")}</th><th>${t(lang, "landing.table.caps")}</th><th>${t(lang, "landing.table.price")}</th><th>${t(lang, "landing.table.daily")}</th><th>${t(lang, "landing.table.tier")}</th>
@@ -10347,13 +10379,37 @@ ${Array.from({ length: 5 }).map(() => '<tr><td colspan="8" class="py-3"><div cla
 </section>
 </main>
 <dialog id="model-dialog" class="modal modal-bottom sm:modal-middle">
-<div class="modal-box max-w-2xl border border-primary/20 bg-base-100 p-0">
-<div id="dlg-head" class="flex items-start gap-3 border-b border-base-300/70 p-5"></div>
+<div class="modal-box pop-in max-w-2xl overflow-hidden border border-primary/20 bg-base-100 p-0">
+<div id="dlg-head" class="flex items-start gap-3 border-b border-base-300/70 bg-gradient-to-r from-primary/10 via-primary/5 to-transparent p-5"></div>
 <div id="dlg-body" class="max-h-[65vh] overflow-y-auto p-5"></div>
 </div>
 <form method="dialog" class="modal-backdrop"><button>close</button></form>
 </dialog>
-<footer class="border-t border-base-300/70 bg-base-100/50 py-8 text-center text-xs text-base-content/50"><div class="wrap">${t(lang, "landing.footer")}</div></footer>`;
+<footer class="mt-12 border-t border-base-300/70 bg-base-100/60">
+<div class="wrap grid gap-8 py-10 sm:grid-cols-2 lg:grid-cols-4">
+<div class="lg:col-span-2">
+<a class="flex items-center gap-2.5 text-[15px] font-bold tracking-tight" href="/?lang=${lang}"><span class="grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-br from-primary to-secondary text-primary-content shadow-lg shadow-primary/25">${icon("bolt", "h-5 w-5")}</span>${t(lang, "brand.name")}</a>
+<p class="mt-3 max-w-sm text-sm leading-relaxed text-base-content/55">${t(lang, "footer.tagline")}</p>
+<span class="badge badge-outline badge-sm mt-4 border-primary/30 font-mono text-[10px] text-primary">MIT</span>
+</div>
+<div>
+<h4 class="mb-3 text-[11px] font-bold uppercase tracking-widest text-base-content/40">${t(lang, "footer.resources")}</h4>
+<ul class="space-y-2 text-sm text-base-content/65">
+<li><a class="link link-hover" href="/docs/api?lang=${lang}">${t(lang, "docs.nav.api")}</a></li>
+<li><a class="link link-hover" href="/docs/free-tier?lang=${lang}">${t(lang, "docs.nav.freeTier")}</a></li>
+<li><a class="link link-hover" href="/docs/workers-ai-vs-ai-gateway?lang=${lang}">${t(lang, "docs.nav.vs")}</a></li>
+</ul>
+</div>
+<div>
+<h4 class="mb-3 text-[11px] font-bold uppercase tracking-widest text-base-content/40">${t(lang, "footer.gateway")}</h4>
+<ul class="space-y-2 text-sm text-base-content/65">
+<li><a class="link link-hover" href="/admin?lang=${lang}">${t(lang, "nav.admin")}</a></li>
+<li><a class="link link-hover" href="/?lang=${lang}#models">${t(lang, "landing.catalog.title")}</a></li>
+</ul>
+</div>
+</div>
+<div class="border-t border-base-300/60 py-5 text-center text-xs text-base-content/45"><div class="wrap">${t(lang, "landing.footer")}</div></div>
+</footer>`;
   return shell({
     title: t(lang, "landing.title"),
     description: t(lang, "landing.metaDesc"),
@@ -10397,7 +10453,7 @@ function renderOverview(d){
   $('#env-info').innerHTML='<div class="flex items-center justify-between gap-3 py-2"><dt class="text-xs text-base-content/55">'+T('admin.env.version')+'</dt><dd class="font-mono text-xs font-semibold">'+esc(d.version)+'</dd></div><div class="flex items-center justify-between gap-3 py-2"><dt class="text-xs text-base-content/55">'+T('admin.env.kv')+'</dt><dd class="text-xs font-semibold '+(d.environment.kv?'text-success':'text-error')+'">'+(d.environment.kv?T('common.bound'):T('common.missing'))+'</dd></div><div class="flex items-center justify-between gap-3 py-2"><dt class="text-xs text-base-content/55">'+T('admin.env.quota')+'</dt><dd class="font-mono text-xs font-semibold">'+esc(d.environment.quota)+'</dd></div><div class="flex items-center justify-between gap-3 py-2"><dt class="text-xs text-base-content/55">'+T('admin.env.maxDaily')+'</dt><dd class="font-mono text-xs font-semibold">'+nf(d.environment.maxDailyNeurons)+'</dd></div><div class="flex items-center justify-between gap-3 py-2"><dt class="text-xs text-base-content/55">'+T('admin.env.adminPassword')+'</dt><dd class="text-xs font-semibold '+(d.environment.adminPassword?'text-success':'text-error')+'">'+(d.environment.adminPassword?T('common.set'):T('common.missing'))+'</dd></div>';
   const hist=u.history||[];
   const max=Math.max(1,...hist.map(h=>h.neurons||0));
-  $('#history-bars').innerHTML=hist.length?hist.map(h=>{const pct=Math.max(4,Math.round((h.neurons||0)/max*100));return '<div class="flex flex-1 flex-col items-center gap-2" title="'+esc(h.date)+' \xB7 '+nf(h.neurons)+' n"><div class="flex h-24 w-full items-end justify-center"><div class="w-full max-w-9 rounded-t-lg bg-gradient-to-t from-primary/35 to-primary transition-all duration-500" style="height:'+pct+'%"></div></div><span class="font-mono text-[10px] text-base-content/45">'+esc(String(h.date||'').slice(5))+'</span></div>'}).join(''):'<div class="flex h-28 w-full items-center justify-center text-sm text-base-content/50">'+esc(T('admin.overview.historyEmpty'))+'</div>';
+  $('#history-bars').innerHTML=hist.length?hist.map(h=>{const pct=Math.max(4,Math.round((h.neurons||0)/max*100));return '<div class="flex flex-1 flex-col items-center gap-2" title="'+esc(h.date)+' \xB7 '+nf(h.neurons)+' n"><div class="flex h-24 w-full items-end justify-center"><div class="history-bar w-full max-w-9 rounded-t-lg bg-gradient-to-t from-primary/30 to-primary" style="height:'+pct+'%"></div></div><span class="font-mono text-[10px] text-base-content/45">'+esc(String(h.date||'').slice(5))+'</span></div>'}).join(''):'<div class="flex h-28 w-full items-center justify-center text-sm text-base-content/50">'+esc(T('admin.overview.historyEmpty'))+'</div>';
 }
 function bindOverview(){
   $('#refresh-usage').addEventListener('click',async(e)=>{const btn=e.currentTarget;const old=btn.innerHTML;btn.disabled=true;btn.innerHTML='<span class="loading loading-spinner loading-xs"></span>'+esc(T('common.refreshing'));try{const d=await api('/api/admin/usage?force=1');toast(T('admin.quota.refreshed',{local:nf(d.totalNeuronsToday),cloud:nf(d.cloudNeuronsToday)}));state.loaded.overview=false;await loadOverview()}catch(err){toast(err.message,false)}finally{btn.disabled=false;btn.innerHTML=old}});
@@ -10466,16 +10522,16 @@ boot();
 function loginBody(lang) {
   return `<div class="relative flex min-h-screen items-center justify-center overflow-hidden p-6">
 <div class="pointer-events-none absolute inset-0 -z-0">
-<div class="absolute -top-40 left-1/2 h-[520px] w-[820px] -translate-x-1/2 rounded-full bg-primary/25 blur-3xl"></div>
-<div class="absolute -bottom-48 left-[-10%] h-[420px] w-[520px] rounded-full bg-secondary/20 blur-3xl"></div>
+<div class="orb orb-a -top-40 left-1/2 h-[520px] w-[820px] -translate-x-1/2 bg-primary/25"></div>
+<div class="orb orb-b -bottom-48 left-[-10%] h-[420px] w-[520px] bg-secondary/20"></div>
 <div class="hero-grid-bg absolute inset-0"></div>
 </div>
-<div class="card fade-up relative w-full max-w-md border border-primary/20 bg-base-100/85 shadow-2xl shadow-primary/10 backdrop-blur-xl">
+<div class="card card-sheen fade-up relative w-full max-w-md border border-primary/20 bg-base-100/85 shadow-2xl shadow-primary/10 backdrop-blur-xl">
 <div class="card-body gap-4 p-7">
 <div class="flex items-center gap-2.5 font-bold tracking-tight"><span class="grid h-10 w-10 place-items-center rounded-xl bg-gradient-to-br from-primary to-secondary text-primary-content shadow-lg shadow-primary/25">${icon("bolt", "h-5 w-5")}</span>${t(lang, "brand.name")}</div>
 <div class="mt-2 flex items-center gap-3">
 <div class="grid h-11 w-11 place-items-center rounded-xl bg-primary/10 text-primary">${icon("lock", "h-5 w-5")}</div>
-<div><h1 class="text-xl font-bold tracking-tight">${t(lang, "admin.login.title")}</h1><p class="text-xs text-base-content/55">${t(lang, "admin.login.sub")}</p></div>
+<div><h1 class="text-gradient text-xl font-bold tracking-tight">${t(lang, "admin.login.title")}</h1><p class="text-xs text-base-content/55">${t(lang, "admin.login.sub")}</p></div>
 </div>
 <form id="login-form" class="mt-2 space-y-4">
 <label class="form-control w-full"><div class="label pb-1.5"><span class="label-text text-xs font-semibold text-base-content/60">${t(lang, "admin.login.password")}</span></div>
@@ -10509,7 +10565,11 @@ function adminBody(lang) {
 <nav class="flex flex-1 flex-col gap-1">
 ${sidebarItems.map(([tab, ic, key]) => `<button class="nav-item flex items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm text-base-content/65 transition-colors hover:bg-base-200 hover:text-base-content ${tab === "overview" ? "active" : ""}" data-tab="${tab}">${icon(ic, "h-4 w-4")}<span>${t(lang, key)}</span></button>`).join("\n")}
 </nav>
-<button id="logout" class="mt-2 flex items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm text-error transition-colors hover:bg-error/10">${icon("logout", "h-4 w-4")}<span>${t(lang, "admin.nav.logout")}</span></button>
+<div class="mb-2 space-y-1 border-t border-base-300/60 pt-3">
+<a class="flex items-center gap-3 rounded-lg px-3 py-2 text-xs text-base-content/55 transition-colors hover:bg-base-200 hover:text-base-content" href="/docs/api?lang=${lang}">${icon("book", "h-4 w-4")}<span>${t(lang, "nav.docs")}</span></a>
+<a class="flex items-center gap-3 rounded-lg px-3 py-2 text-xs text-base-content/55 transition-colors hover:bg-base-200 hover:text-base-content" href="/?lang=${lang}">${icon("globe", "h-4 w-4")}<span>${t(lang, "docs.nav.home")}</span></a>
+</div>
+<button id="logout" class="mt-1 flex items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm text-error transition-colors hover:bg-error/10">${icon("logout", "h-4 w-4")}<span>${t(lang, "admin.nav.logout")}</span></button>
 </aside>
 <div class="min-w-0 flex-1">
 <div class="flex gap-1.5 overflow-x-auto border-b border-base-300/70 bg-base-100/60 p-2 lg:hidden">
@@ -10520,17 +10580,17 @@ ${sidebarItems.map(([tab, ic, key]) => `<button class="nav-item flex shrink-0 it
 <section id="tab-overview" class="tab-panel active">
 ${tabHeader(lang, "admin.overview.title", "admin.overview.sub")}
 <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-<div class="card border border-base-300/70 bg-base-100 shadow-sm"><div class="card-body gap-1 p-5"><div class="flex items-center justify-between"><span class="text-[11px] font-semibold uppercase tracking-wider text-base-content/50">${t(lang, "admin.kpi.used")}</span><span class="grid h-8 w-8 place-items-center rounded-lg bg-primary/10 text-primary">${icon("activity", "h-4 w-4")}</span></div><b id="kpi-used" class="font-mono text-2xl font-extrabold tracking-tight">\u2014</b></div></div>
-<div class="card border border-base-300/70 bg-base-100 shadow-sm"><div class="card-body gap-1 p-5"><div class="flex items-center justify-between"><span class="text-[11px] font-semibold uppercase tracking-wider text-base-content/50">${t(lang, "admin.kpi.limit")}</span><span class="grid h-8 w-8 place-items-center rounded-lg bg-secondary/15 text-secondary">${icon("gauge", "h-4 w-4")}</span></div><b id="kpi-limit" class="font-mono text-2xl font-extrabold tracking-tight">\u2014</b></div></div>
-<div class="card border border-base-300/70 bg-base-100 shadow-sm"><div class="card-body gap-1 p-5"><div class="flex items-center justify-between"><span class="text-[11px] font-semibold uppercase tracking-wider text-base-content/50">${t(lang, "admin.kpi.remaining")}</span><span class="grid h-8 w-8 place-items-center rounded-lg bg-success/15 text-success">${icon("wallet", "h-4 w-4")}</span></div><b id="kpi-remaining" class="font-mono text-2xl font-extrabold tracking-tight">\u2014</b></div></div>
-<div class="card border border-base-300/70 bg-base-100 shadow-sm"><div class="card-body gap-1 p-5"><div class="flex items-center justify-between"><span class="text-[11px] font-semibold uppercase tracking-wider text-base-content/50">${t(lang, "admin.kpi.accounts")}</span><span class="grid h-8 w-8 place-items-center rounded-lg bg-accent/20 text-accent-content">${icon("users", "h-4 w-4")}</span></div><b id="kpi-accounts" class="font-mono text-2xl font-extrabold tracking-tight">\u2014</b></div></div>
+<div class="card card-sheen card-lift border border-base-300/70 bg-base-100 shadow-sm"><div class="card-body gap-1 p-5"><div class="flex items-center justify-between"><span class="text-[11px] font-semibold uppercase tracking-wider text-base-content/50">${t(lang, "admin.kpi.used")}</span><span class="grid h-8 w-8 place-items-center rounded-lg bg-primary/10 text-primary">${icon("activity", "h-4 w-4")}</span></div><b id="kpi-used" class="font-mono text-2xl font-extrabold tracking-tight">\u2014</b></div></div>
+<div class="card card-sheen card-lift border border-base-300/70 bg-base-100 shadow-sm"><div class="card-body gap-1 p-5"><div class="flex items-center justify-between"><span class="text-[11px] font-semibold uppercase tracking-wider text-base-content/50">${t(lang, "admin.kpi.limit")}</span><span class="grid h-8 w-8 place-items-center rounded-lg bg-secondary/15 text-secondary">${icon("gauge", "h-4 w-4")}</span></div><b id="kpi-limit" class="font-mono text-2xl font-extrabold tracking-tight">\u2014</b></div></div>
+<div class="card card-sheen card-lift border border-base-300/70 bg-base-100 shadow-sm"><div class="card-body gap-1 p-5"><div class="flex items-center justify-between"><span class="text-[11px] font-semibold uppercase tracking-wider text-base-content/50">${t(lang, "admin.kpi.remaining")}</span><span class="grid h-8 w-8 place-items-center rounded-lg bg-success/15 text-success">${icon("wallet", "h-4 w-4")}</span></div><b id="kpi-remaining" class="font-mono text-2xl font-extrabold tracking-tight">\u2014</b></div></div>
+<div class="card card-sheen card-lift border border-base-300/70 bg-base-100 shadow-sm"><div class="card-body gap-1 p-5"><div class="flex items-center justify-between"><span class="text-[11px] font-semibold uppercase tracking-wider text-base-content/50">${t(lang, "admin.kpi.accounts")}</span><span class="grid h-8 w-8 place-items-center rounded-lg bg-accent/20 text-accent-content">${icon("users", "h-4 w-4")}</span></div><b id="kpi-accounts" class="font-mono text-2xl font-extrabold tracking-tight">\u2014</b></div></div>
 </div>
 <div class="mt-4 grid gap-4 lg:grid-cols-3">
 <div class="card border border-base-300/70 bg-base-100 shadow-sm lg:col-span-2">
 <div class="card-body gap-4 p-5">
 <div class="flex items-start justify-between gap-3">
 <div><h2 class="text-base font-bold">${t(lang, "admin.quota.title")}</h2><div class="mt-1 text-xs text-base-content/55">${t(lang, "admin.overview.quotaPct")}</div></div>
-<span id="usage-pct" class="font-mono text-3xl font-extrabold tracking-tight text-primary">\u2014</span>
+<span id="usage-pct" class="text-gradient font-mono text-4xl font-extrabold tracking-tight">\u2014</span>
 </div>
 <progress id="usage-bar" class="progress progress-primary h-3 w-full" value="0" max="100"></progress>
 <p id="usage-note" class="text-xs leading-relaxed text-base-content/55"></p>
@@ -10583,7 +10643,7 @@ ${tabHeader(lang, "admin.nav.models", "admin.models.footnote")}
 </div>
 </div>
 <div class="overflow-hidden rounded-2xl border border-base-300/70 bg-base-100 shadow-sm">
-<div class="overflow-x-auto">
+<div class="table-shell">
 <table class="table table-sm">
 <thead><tr class="border-base-300/70 bg-base-200/60 text-[11px] uppercase tracking-wider text-base-content/50">
 <th class="w-12">#</th><th>${t(lang, "landing.table.model")}</th><th>${t(lang, "landing.table.task")}</th><th>${t(lang, "landing.table.context")}</th><th>${t(lang, "landing.table.caps")}</th><th>${t(lang, "landing.table.price")}</th><th>${t(lang, "landing.table.neurons")}</th><th>${t(lang, "landing.table.tier")}</th>
@@ -10610,8 +10670,8 @@ ${tabHeader(lang, "admin.nav.accounts", "admin.accounts.sub")}
 </div>
 </div>
 <div class="overflow-hidden rounded-2xl border border-base-300/70 bg-base-100 shadow-sm">
-<div class="overflow-x-auto">
-<table class="table table-sm"><thead><tr class="border-base-300/70 bg-base-200/60 text-[11px] uppercase tracking-wider text-base-content/50"><th>${t(lang, "admin.accounts.table.account")}</th><th>${t(lang, "admin.accounts.table.token")}</th><th>${t(lang, "admin.accounts.table.status")}</th><th>${t(lang, "admin.accounts.table.added")}</th><th>${t(lang, "admin.accounts.table.actions")}</th></tr></thead><tbody id="account-rows"><tr><td colspan="5" class="py-10 text-center text-sm text-base-content/50">${t(lang, "common.loading")}</td></tr></tbody></table>
+<div class="table-shell">
+<table class="table table-sm"><thead><tr class="border-base-300/70 bg-base-200/60 text-[11px] uppercase tracking-wider text-base-content/50"><th>${t(lang, "admin.accounts.table.account")}</th><th>${t(lang, "admin.accounts.table.token")}</th><th>${t(lang, "admin.accounts.table.status")}</th><th>${t(lang, "admin.accounts.table.added")}</th><th>${t(lang, "admin.accounts.table.actions")}</th></tr></thead><tbody id="account-rows"><tr><td colspan="5" class="py-3"><div class="skeleton h-7 w-full"></div></td></tr><tr><td colspan="5" class="py-3"><div class="skeleton h-7 w-full"></div></td></tr><tr><td colspan="5" class="py-3"><div class="skeleton h-7 w-full"></div></td></tr><tr><td colspan="5" class="py-3"><div class="skeleton h-7 w-full"></div></td></tr></tbody></table>
 </div>
 </div>
 </section>
@@ -10632,8 +10692,8 @@ ${tabHeader(lang, "admin.nav.keys", "admin.keys.sub")}
 </div>
 </div>
 <div class="overflow-hidden rounded-2xl border border-base-300/70 bg-base-100 shadow-sm">
-<div class="overflow-x-auto">
-<table class="table table-sm"><thead><tr class="border-base-300/70 bg-base-200/60 text-[11px] uppercase tracking-wider text-base-content/50"><th>${t(lang, "admin.keys.table.key")}</th><th>${t(lang, "admin.keys.table.status")}</th><th>${t(lang, "admin.keys.table.lastUsed")}</th><th>${t(lang, "admin.keys.table.created")}</th><th>${t(lang, "admin.keys.table.actions")}</th></tr></thead><tbody id="key-rows"><tr><td colspan="5" class="py-10 text-center text-sm text-base-content/50">${t(lang, "common.loading")}</td></tr></tbody></table>
+<div class="table-shell">
+<table class="table table-sm"><thead><tr class="border-base-300/70 bg-base-200/60 text-[11px] uppercase tracking-wider text-base-content/50"><th>${t(lang, "admin.keys.table.key")}</th><th>${t(lang, "admin.keys.table.status")}</th><th>${t(lang, "admin.keys.table.lastUsed")}</th><th>${t(lang, "admin.keys.table.created")}</th><th>${t(lang, "admin.keys.table.actions")}</th></tr></thead><tbody id="key-rows"><tr><td colspan="5" class="py-3"><div class="skeleton h-7 w-full"></div></td></tr><tr><td colspan="5" class="py-3"><div class="skeleton h-7 w-full"></div></td></tr><tr><td colspan="5" class="py-3"><div class="skeleton h-7 w-full"></div></td></tr><tr><td colspan="5" class="py-3"><div class="skeleton h-7 w-full"></div></td></tr></tbody></table>
 </div>
 </div>
 </section>
@@ -10641,7 +10701,7 @@ ${tabHeader(lang, "admin.nav.keys", "admin.keys.sub")}
 <section id="tab-settings" class="tab-panel">
 ${tabHeader(lang, "admin.nav.settings", "admin.settings.sub")}
 <form id="settings-form" class="space-y-4">
-<div class="card border border-base-300/70 bg-base-100 shadow-sm">
+<div class="card card-sheen border border-base-300/70 bg-base-100 shadow-sm">
 <div class="card-body gap-4 p-5">
 <h2 class="flex items-center gap-2 text-base font-bold">${icon("sliders", "h-4 w-4 text-primary")} ${t(lang, "admin.settings.runtime")}</h2>
 <div class="grid gap-4 sm:grid-cols-2">
@@ -10666,11 +10726,11 @@ ${tabHeader(lang, "admin.nav.settings", "admin.settings.sub")}
 </div>
 <div class="grid gap-4 lg:grid-cols-2">
 <div class="card border border-base-300/70 bg-base-100 shadow-sm"><div class="card-body gap-3 p-5">
-<h2 class="text-base font-bold">${t(lang, "admin.settings.aliases")}</h2><p class="text-xs text-base-content/50">${t(lang, "admin.settings.aliasesHint")}</p>
+<h2 class="flex items-center gap-2 text-base font-bold">${icon("layers", "h-4 w-4 text-primary")} ${t(lang, "admin.settings.aliases")}</h2><p class="text-xs text-base-content/50">${t(lang, "admin.settings.aliasesHint")}</p>
 <textarea id="aliases" rows="14" class="textarea textarea-bordered min-h-72 w-full font-mono text-xs leading-relaxed" spellcheck="false"></textarea>
 </div></div>
 <div class="card border border-base-300/70 bg-base-100 shadow-sm"><div class="card-body gap-3 p-5">
-<h2 class="text-base font-bold">${t(lang, "admin.settings.benchmarks")}</h2><p class="text-xs text-base-content/50">${t(lang, "admin.settings.benchmarksHint")}</p>
+<h2 class="flex items-center gap-2 text-base font-bold">${icon("gauge", "h-4 w-4 text-primary")} ${t(lang, "admin.settings.benchmarks")}</h2><p class="text-xs text-base-content/50">${t(lang, "admin.settings.benchmarksHint")}</p>
 <textarea id="benchmarks" rows="14" class="textarea textarea-bordered min-h-72 w-full font-mono text-xs leading-relaxed" spellcheck="false"></textarea>
 </div></div>
 </div>
@@ -10701,11 +10761,12 @@ function wrapTables(html) {
   return html.replace(/<table>/g, '<div class="table-scroll"><table>').replace(/<\/table>/g, "</table></div>");
 }
 function docsNav(lang) {
-  return `${nav(lang)}<div class="wrap" style="padding-top:14px">
-<a class="tiny" href="/?lang=${lang}">\u2190 ${t(lang, "docs.nav.home")}</a>
-<span class="tiny">/</span> <a class="tiny" href="/docs/api?lang=${lang}">${t(lang, "docs.nav.api")}</a>
-<span class="tiny">/</span> <a class="tiny" href="/docs/free-tier?lang=${lang}">${t(lang, "docs.nav.freeTier")}</a>
-<span class="tiny">/</span> <a class="tiny" href="/docs/workers-ai-vs-ai-gateway?lang=${lang}">${t(lang, "docs.nav.vs")}</a>
+  return `${nav(lang)}<div class="wrap flex flex-wrap items-center gap-1.5 pt-6 text-xs">
+<a class="btn btn-ghost btn-xs gap-1.5 rounded-full text-base-content/65" href="/?lang=${lang}">\u2190 ${t(lang, "docs.nav.home")}</a>
+<span class="text-base-content/25">/</span>
+<a class="btn btn-ghost btn-xs rounded-full text-base-content/65 hover:bg-primary/10 hover:text-primary" href="/docs/api?lang=${lang}">${t(lang, "docs.nav.api")}</a>
+<a class="btn btn-ghost btn-xs rounded-full text-base-content/65 hover:bg-primary/10 hover:text-primary" href="/docs/free-tier?lang=${lang}">${t(lang, "docs.nav.freeTier")}</a>
+<a class="btn btn-ghost btn-xs rounded-full text-base-content/65 hover:bg-primary/10 hover:text-primary" href="/docs/workers-ai-vs-ai-gateway?lang=${lang}">${t(lang, "docs.nav.vs")}</a>
 </div>`;
 }
 var VS_EN = `<article class="docs wrap">
@@ -10944,8 +11005,9 @@ var FREE_EN = `<article class="docs wrap">
 
 <h2>How a request is accounted</h2>
 <ol>
-<li><strong>Estimate.</strong> The proxy estimates prompt tokens (over-estimating at ~3.6 chars/token plus 850 tokens per image) and output tokens (<code>max_tokens</code>, or the configured default). It multiplies by the model's live neuron rates.</li>
+<li><strong>Estimate.</strong> The proxy estimates prompt tokens (~4 chars/token plus 768 tokens per image) and output tokens (<code>max_tokens</code>; when omitted, no cap is forced and the model decides). It multiplies by the model's live neuron rates.</li>
 <li><strong>Reserve.</strong> A Durable Object atomically checks <code>used + reserved + estimate \u2264 limit</code>. If it passes, the amount is reserved before any upstream call.</li>
+<li><strong>Advisory mode (default) vs strict.</strong> By default the guard is advisory: Cloudflare remains the final authority and requests are not pre-blocked locally. Switch <code>quotaEnforcement</code> to <code>strict</code> to reserve atomically before calling upstream.</li>
 <li><strong>Call with failover.</strong> If an account has no quota or returns 3036, the next account is tried. Other 429/5xx errors also fail over; client errors (400/404/413) do not.</li>
 <li><strong>Settle.</strong> After the body is consumed, actual <code>usage</code> tokens are converted to neurons and the reservation is released. Streaming responses settle when the stream flushes.</li>
 <li><strong>Reconcile.</strong> The usage tab queries Cloudflare GraphQL analytics (<code>aiInferenceAdaptiveGroups</code>) and takes the higher of local and cloud usage. This catches usage from the dashboard/playground or other apps.</li>
@@ -10979,8 +11041,9 @@ var FREE_ZH = `<article class="docs wrap">
 
 <h2>\u4E00\u6B21\u8BF7\u6C42\u5982\u4F55\u8BB0\u8D26</h2>
 <ol>
-<li><strong>\u4F30\u7B97\u3002</strong>\u4EE3\u7406\u4F1A\u4F30\u7B97\u63D0\u793A tokens\uFF08\u6309\u7EA6 3.6 \u5B57\u7B26/token\uFF0C\u6BCF\u5F20\u56FE\u7247\u989D\u5916 850 tokens \u8FDB\u884C\u9AD8\u4F30\uFF09\u548C\u8F93\u51FA tokens\uFF08<code>max_tokens</code> \u6216\u914D\u7F6E\u7684\u9ED8\u8BA4\u503C\uFF09\uFF0C\u518D\u4E58\u4EE5\u6A21\u578B\u7684\u5B9E\u65F6 Neuron \u8D39\u7387\u3002</li>
+<li><strong>\u4F30\u7B97\u3002</strong>\u4EE3\u7406\u4F1A\u4F30\u7B97\u63D0\u793A tokens\uFF08\u6309\u7EA6 4 \u5B57\u7B26/token\uFF0C\u6BCF\u5F20\u56FE\u7247\u989D\u5916 768 tokens\uFF09\u548C\u8F93\u51FA tokens\uFF08<code>max_tokens</code>\uFF1B\u5BA2\u6237\u7AEF\u672A\u4F20\u65F6\u4E0D\u4F1A\u5F3A\u5236\u4E0A\u9650\uFF0C\u7531\u6A21\u578B\u51B3\u5B9A\uFF09\uFF0C\u518D\u4E58\u4EE5\u6A21\u578B\u7684\u5B9E\u65F6 Neuron \u8D39\u7387\u3002</li>
 <li><strong>\u9884\u7559\u3002</strong>Durable Object \u539F\u5B50\u68C0\u67E5 <code>\u5DF2\u7528 + \u9884\u7559 + \u4F30\u7B97 \u2264 \u4E0A\u9650</code>\u3002\u901A\u8FC7\u540E\u624D\u5728\u8C03\u7528\u4E0A\u6E38\u4E4B\u524D\u9884\u7559\u989D\u5EA6\u3002</li>
+<li><strong>\u5EFA\u8BAE\u6A21\u5F0F\uFF08\u9ED8\u8BA4\uFF09\u4E0E\u4E25\u683C\u6A21\u5F0F\u3002</strong>\u9ED8\u8BA4\u91C7\u7528\u5EFA\u8BAE\u6A21\u5F0F\uFF1A\u7531 Cloudflare \u4F5C\u4E3A\u6700\u7EC8\u88C1\u51B3\uFF0C\u672C\u5730\u4E0D\u9884\u5148\u62E6\u622A\uFF1B\u5728\u8BBE\u7F6E\u4E2D\u628A <code>quotaEnforcement</code> \u8BBE\u4E3A <code>strict</code> \u540E\u4F1A\u5728\u8C03\u7528\u4E0A\u6E38\u524D\u539F\u5B50\u9884\u7559\u3002</li>
 <li><strong>\u5E26\u6545\u969C\u8F6C\u79FB\u8C03\u7528\u3002</strong>\u67D0\u4E2A\u8D26\u53F7\u6CA1\u6709\u989D\u5EA6\u6216\u8FD4\u56DE 3036 \u65F6\uFF0C\u81EA\u52A8\u5C1D\u8BD5\u4E0B\u4E00\u4E2A\u8D26\u53F7\u3002\u5176\u4ED6 429/5xx \u4E5F\u4F1A\u8F6C\u79FB\uFF1B\u5BA2\u6237\u7AEF\u9519\u8BEF\uFF08400/404/413\uFF09\u4E0D\u4F1A\u3002</li>
 <li><strong>\u7ED3\u7B97\u3002</strong>\u54CD\u5E94\u4F53\u6D88\u8D39\u5B8C\u6210\u540E\uFF0C\u7528\u5B9E\u9645 <code>usage</code> tokens \u6362\u7B97 Neurons \u5E76\u91CA\u653E\u9884\u7559\u3002\u6D41\u5F0F\u54CD\u5E94\u5728\u6D41\u7ED3\u675F\u65F6\u7ED3\u7B97\u3002</li>
 <li><strong>\u6838\u5BF9\u3002</strong>\u7528\u91CF\u9875\u4F1A\u67E5\u8BE2 Cloudflare GraphQL \u5206\u6790\uFF08<code>aiInferenceAdaptiveGroups</code>\uFF09\uFF0C\u53D6\u672C\u5730\u4E0E\u4E91\u7AEF\u7528\u91CF\u7684\u8F83\u5927\u503C\u3002\u8FD9\u6837\u80FD\u8986\u76D6 Dashboard / Playground \u6216\u5176\u4ED6\u5E94\u7528\u7684\u6D88\u8017\u3002</li>
@@ -10995,7 +11058,7 @@ var FREE_ZH = `<article class="docs wrap">
 <p>Cloudflare \u5C06\u90E8\u5206\u6A21\u578B\u6807\u8BB0\u4E3A\u9700\u8981 Workers Paid \u8BA1\u5212\u6216 AI Gateway \u9884\u4ED8\u989D\u5EA6\u3002\u5B83\u4EEC<strong>\u4E0D\u4F1A</strong>\u8FDB\u5165\u514D\u8D39\u76EE\u5F55\uFF0C\u4EE3\u7406\u4F1A\u4EE5 <code>403 model_requires_paid_plan</code> \u62D2\u7EDD\u3002\u540D\u5355\u4ECE\u5B9E\u65F6\u5B9A\u4EF7\u9875\u89E3\u6790\uFF0C\u800C\u975E\u786C\u7F16\u7801\uFF1B\u622A\u81F3 2026 \u5E74 10 \u6708\u5305\u62EC Kimi K2.6/K2.7\u3001GLM-5.2/5.3/5.3-Flash\uFF0C\u4EE5\u53CA DeepSeek V4 Flash/Pro \u7CFB\u5217\u3002</p>
 
 <h2>\u76EE\u5F55\u8986\u76D6\u8303\u56F4</h2>
-<p>\u76EE\u5F55\u4F1A\u5408\u5E76\u539F\u751F <code>/ai/models/search</code> \u54CD\u5E94\uFF08\u6743\u5A01\u4EFB\u52A1\u540D\u79F0\uFF09\u4E0E OpenRouter \u5F62\u72B6\u7684\u54CD\u5E94\uFF08\u4EF7\u683C\u3001\u4E0A\u4E0B\u6587\u3001\u6A21\u6001\uFF09\uFF0C\u518D\u8865\u5145\u516C\u5F00\u6587\u6863\u5FEB\u7167\u3002\u5B83\u5305\u542B Cloudflare \u6258\u7BA1\u6A21\u578B\u4E0E\u5408\u4F5C\u4F19\u4F34\u6A21\u578B\uFF1AMeta\u3001Mistral\u3001Qwen\u3001Google\u3001OpenAI\u3001DeepSeek\u3001Moonshot\u3001Zhipu\u3001Deepgram\u3001Black Forest Labs\u3001Leonardo\u3001RunwayML\u3001Stability\u3001IBM\u3001NVIDIA\u3001BAAI \u7B49\u3002\u901A\u8FC7 AI Gateway \u8BBF\u95EE\u7684\u5916\u90E8\u63D0\u4F9B\u5546\uFF08OpenAI\u3001Anthropic\u3001Google API\uFF09<strong>\u4E0D\u662F</strong> Workers AI \u6A21\u578B\uFF0C\u4E5F\u4E0D\u5C5E\u4E8E\u514D\u8D39 Neuron \u6C60\u3002</p>
+<p>\u76EE\u5F55\u4F1A\u5408\u5E76\u539F\u751F <code>/ai/models/search</code> \u54CD\u5E94\uFF08\u6743\u5A01\u4EFB\u52A1\u540D\u79F0\uFF09\u4E0E OpenRouter \u5F62\u72B6\u7684\u54CD\u5E94\uFF08\u4EF7\u683C\u3001\u4E0A\u4E0B\u6587\u3001\u6A21\u6001\uFF09\uFF0C\u518D\u8865\u5145\u516C\u5F00\u6587\u6863\u5FEB\u7167\u3002\u5B83\u5305\u542B Cloudflare \u6258\u7BA1\u6A21\u578B\u4E0E\u5408\u4F5C\u4F19\u4F34\u6A21\u578B\uFF1AMeta\u3001Mistral\u3001Qwen\u3001Google\u3001OpenAI\u3001DeepSeek\u3001Moonshot\u3001Zhipu\u3001Deepgram\u3001Black Forest Labs\u3001Leonardo\u3001RunwayML\u3001Stability\u3001IBM\u3001NVIDIA\u3001BAAI \u7B49\u3002\u5B9E\u65F6\u641C\u7D22\u63A5\u53E3\u7F3A\u5931\u7684\u6A21\u578B\u4F1A\u7531\u5B98\u65B9\u6587\u6863\u5FEB\u7167\u8865\u5168\uFF1B\u76EE\u5F55\u9ED8\u8BA4\u5B8C\u6574\u663E\u793A\uFF08\u4F4E\u6027\u80FD / \u65E7\u6A21\u578B\u8FC7\u6EE4\u4E3A\u53EF\u9009\u9879\uFF0C\u5728\u8BBE\u7F6E\u4E2D\u5F00\u542F\uFF09\u3002\u901A\u8FC7 AI Gateway \u8BBF\u95EE\u7684\u5916\u90E8\u63D0\u4F9B\u5546\uFF08OpenAI\u3001Anthropic\u3001Google API\uFF09<strong>\u4E0D\u662F</strong> Workers AI \u6A21\u578B\uFF0C\u4E5F\u4E0D\u5C5E\u4E8E\u514D\u8D39 Neuron \u6C60\u3002</p>
 
 <h2>\u8C03\u4F18</h2>
 <ul>
@@ -11027,7 +11090,8 @@ function handleDocsPage(slug, request) {
   if (!doc) return null;
   const lang = request ? resolveLang(request) : "zh";
   const content = doc[lang] || doc.en;
-  const body = `${docsNav(lang)}<main>${wrapTables(content.html)}</main><footer><div class="wrap">${t(lang, "docs.footer")}</div></footer>`;
+  const html = wrapTables(content.html).replace('<article class="docs wrap">', '<article class="docs wrap fade-up">');
+  const body = `${docsNav(lang)}<main>${html}</main><footer class="mt-8 border-t border-base-300/70 bg-base-100/60 py-6"><div class="wrap text-center">${t(lang, "docs.footer")}</div></footer>`;
   return shell({ title: content.title, body, lang });
 }
 
@@ -11184,14 +11248,18 @@ async function previewForm(request) {
   }
 }
 function openAIDefault(requested, catalog) {
+  const free = (task) => catalog.models.filter((model) => model.free && model.task === task);
   if (requested === "whisper-1") {
-    return catalog.models.find((model) => model.free && model.task === "automatic-speech-recognition" && model.id.endsWith("/whisper"));
+    const asr = free("automatic-speech-recognition").filter((model) => !model.capabilities?.realtime);
+    return asr.find((model) => model.id.endsWith("/whisper")) || asr.find((model) => model.id.includes("whisper")) || asr[0] || null;
   }
   if (requested === "tts-1" || requested === "tts-1-hd") {
-    return catalog.models.find((model) => model.free && model.task === "text-to-speech" && model.id.includes("melotts"));
+    const tts = free("text-to-speech");
+    return tts.find((model) => model.id.includes("melotts")) || tts.find((model) => model.id.includes("aura-2-en")) || tts.find((model) => model.id.includes("aura")) || tts[0] || null;
   }
   if (requested === "dall-e-3" || requested === "dall-e-2") {
-    return catalog.models.find((model) => model.free && model.task === "text-to-image" && model.id.endsWith("/flux-1-schnell"));
+    const images = free("text-to-image");
+    return images.find((model) => model.id.endsWith("/flux-1-schnell")) || images.find((model) => model.id.includes("flux")) || images[0] || null;
   }
   return null;
 }
